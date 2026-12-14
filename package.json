@@ -1,0 +1,47 @@
+{
+	"name": "frag",
+	"version": "0.1.0",
+	"description": "Fast, sync, safe-by-default JSX HTML renderer for Datastar",
+	"keywords": [
+		"bun",
+		"datastar",
+		"html",
+		"jsx",
+		"sse",
+		"ssr"
+	],
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/hyperpuncher/frag.git"
+	},
+	"files": [
+		"skills",
+		"src"
+	],
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts",
+		"./jsx-runtime": "./src/jsx-runtime.ts",
+		"./jsx-dev-runtime": "./src/jsx-dev-runtime.ts",
+		"./plugin": "./src/plugin.ts",
+		"./preload": "./src/preload.ts",
+		"./sse": "./src/sse.ts"
+	},
+	"scripts": {
+		"test": "bun test",
+		"check": "bun check",
+		"lint": "bunx oxlint",
+		"lint:fix": "bunx oxlint --fix",
+		"fmt": "bun fmt",
+		"fmt:check": "bun fmt --check",
+		"audit": "bunx fallow dead-code"
+	},
+	"devDependencies": {
+		"@types/bun": "^1.4.5",
+		"oxlint": "^1.97.0"
+	},
+	"engines": {
+		"bun": ">=1.4.5"
+	}
+}

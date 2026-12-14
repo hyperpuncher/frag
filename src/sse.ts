@@ -1,0 +1,696 @@
+import { Readable } from "node:stream";
+import {
+	type BrotliCompress,
+	brotliCompressSync,
+	constants,
+	createBrotliCompress,
+	createGzip,
+	createZstdCompress,
+	type Gzip,
+	type ZstdCompress,
+} from "node:zlib";
+
+import type { SignalsRecord } from "./datastar.ts";
+import { escapeAttr } from "./escape.ts";
+import { Html } from "./html.ts";
+
+const ENCODINGS = ["zstd", "br", "gzip"] as const;
+
+export type SseEncoding = (typeof ENCODINGS)[number];
+type StreamCompressor = ZstdCompress | BrotliCompress | Gzip;
+
+export type PatchMode =
+	"outer" | "inner" | "replace" | "prepend" | "append" | "before" | "after" | "remove";
+
+export type PatchNamespace = "html" | "svg" | "mathml";
+
+export type SseEventOptions = {
+	eventId?: string;
+	retryDuration?: number;
+};
+
+export type PatchElementsOptions = SseEventOptions & {
+	selector?: string;
+	mode?: PatchMode;
+	namespace?: PatchNamespace;
+	useViewTransition?: boolean;
+	viewTransitionSelector?: string;
+};
+
+export type PatchSignalsOptions = SseEventOptions & {
+	onlyIfMissing?: boolean;
+};
+
+export type ExecuteScriptOptions = SseEventOptions & {
+	autoRemove?: boolean;
+	attributes?: Record<string, string | boolean>;
+};
+
+export type DatastarEvent =
+	| { type: "elements"; elements: Html | string; options?: PatchElementsOptions }
+	| { type: "remove"; selector: string; options?: SseEventOptions }
+	| {
+			type: "signals";
+			signals: Partial<SignalsRecord> | Record<string, unknown> | string;
+			options?: PatchSignalsOptions;
+	  }
+	| { type: "script"; script: string; options?: ExecuteScriptOptions }
+	| { type: "redirect"; url: string; options?: ExecuteScriptOptions };
+
+export type SseStream = {
+	readonly closed: boolean;
+	patchElements(elements: Html | string, options?: PatchElementsOptions): void;
+	removeElements(selector: string, options?: SseEventOptions): void;
+	patchSignals(
+		signals: Partial<SignalsRecord> | Record<string, unknown> | string,
+		options?: PatchSignalsOptions,
+	): void;
+	executeScript(script: string, options?: ExecuteScriptOptions): void;
+	redirect(url: string, options?: ExecuteScriptOptions): void;
+	send(frame: string): void;
+	close(): void;
+};
+
+type ResponseHeaders = ConstructorParameters<typeof Headers>[0];
+
+export type SseResponseOptions = {
+	headers?: ResponseHeaders;
+	/** When provided, negotiates and applies streaming compression (`zstd` > `br` > `gzip`). */
+	request?: Request;
+};
+
+export type SseStreamOptions = SseResponseOptions & {
+	keepalive?: boolean;
+	onAbort?: () => void;
+};
+
+const sseComment = Buffer.from(":\n\n");
+
+export const sseHeaders: Readonly<Record<string, string>> = {
+	"cache-control": "no-cache",
+	"content-type": "text/event-stream",
+};
+
+function dataLines(name: string, value: string): string {
+	const hasLf = value.indexOf("\n") !== -1;
+	const hasCr = value.indexOf("\r") !== -1;
+	if (!hasLf && !hasCr) {
+		return `data: ${name} ${value}\n`;
+	}
+	const normalized = hasCr ? value.replace(/\r\n?/g, "\n") : value;
+	const prefix = `data: ${name} `;
+	return `${prefix}${normalized.replaceAll("\n", `\n${prefix}`)}\n`;
+}
+
+function formatEvent(type: string, data: string, options?: SseEventOptions): string {
+	let frame = `event: ${type}\n`;
+	if (options?.eventId) {
+		frame += `id: ${options.eventId}\n`;
+	}
+	if (options?.retryDuration !== undefined && options.retryDuration !== 1000) {
+		frame += `retry: ${options.retryDuration}\n`;
+	}
+	return frame + data + "\n";
+}
+
+/** Formats a `datastar-patch-elements` SSE event frame. */
+export function patchElements(
+	elements: Html | string,
+	options: PatchElementsOptions = {},
+): string {
+	const html = elements instanceof Html ? elements.html : elements;
+	let lines = "";
+
+	if (options.selector) {
+		lines += dataLines("selector", options.selector);
+	}
+	if (options.mode && options.mode !== "outer") {
+		lines += dataLines("mode", options.mode);
+	}
+	if (options.namespace && options.namespace !== "html") {
+		lines += dataLines("namespace", options.namespace);
+	}
+	if (options.useViewTransition) {
+		lines += dataLines("useViewTransition", "true");
+	}
+	if (options.viewTransitionSelector) {
+		lines += dataLines("viewTransitionSelector", options.viewTransitionSelector);
+	}
+	if (html) {
+		lines += dataLines("elements", html);
+	}
+
+	return formatEvent("datastar-patch-elements", lines, options);
+}
+
+/** Formats a `datastar-patch-elements` removal frame for `selector`. */
+export function removeElements(selector: string, options: SseEventOptions = {}): string {
+	return patchElements("", { ...options, selector, mode: "remove" });
+}
+
+/** Formats a `datastar-patch-signals` SSE event frame. */
+export function patchSignals(
+	signals: Partial<SignalsRecord> | Record<string, unknown> | string,
+	options: PatchSignalsOptions = {},
+): string {
+	const payload = typeof signals === "string" ? signals : JSON.stringify(signals);
+	let lines = "";
+
+	if (options.onlyIfMissing) {
+		lines += dataLines("onlyIfMissing", "true");
+	}
+	lines += dataLines("signals", payload);
+
+	return formatEvent("datastar-patch-signals", lines, options);
+}
+
+/** Formats a script execution event via an appended `<script>` patch. */
+export function executeScript(
+	script: string,
+	options: ExecuteScriptOptions = {},
+): string {
+	let attrs = "";
+	if (options.autoRemove !== false) {
+		attrs += ' data-effect="el.remove()"';
+	}
+	if (options.attributes) {
+		for (const key in options.attributes) {
+			const val = options.attributes[key];
+			if (val === true) {
+				attrs += " " + key;
+			} else if (typeof val === "string") {
+				attrs += " " + key + '="' + escapeAttr(val) + '"';
+			}
+		}
+	}
+	return patchElements(`<script${attrs}>${script}</script>`, {
+		selector: "body",
+		mode: "append",
+		eventId: options.eventId,
+		retryDuration: options.retryDuration,
+	});
+}
+
+/** Formats a safe client redirect via `executeScript`. */
+export function redirect(url: string, options: ExecuteScriptOptions = {}): string {
+	const safeUrl = JSON.stringify(url)
+		.replaceAll("</", "<\\/")
+		.replaceAll("\u2028", "\\u2028")
+		.replaceAll("\u2029", "\\u2029");
+	return executeScript(
+		`setTimeout(() => (window.location.href = ${safeUrl}))`,
+		options,
+	);
+}
+
+/** Returns true when the request was initiated by Datastar (`Datastar-Request: true`). */
+export function isDatastarRequest(request: Request): boolean {
+	return request.headers.get("datastar-request") === "true";
+}
+
+/** Negotiates the best supported encoding from `Accept-Encoding` (`zstd` > `br` > `gzip`). */
+export function negotiateEncoding(
+	acceptEncoding: string | null,
+): SseEncoding | undefined {
+	if (!acceptEncoding?.trim()) return undefined;
+	const qualities = new Map<string, number>();
+	for (const entry of acceptEncoding.split(",")) {
+		const [rawName, ...params] = entry.split(";");
+		const name = rawName?.trim().toLowerCase();
+		if (!name) continue;
+		let quality = 1;
+		for (const param of params) {
+			const [k, v] = param.split("=", 2);
+			if (k?.trim().toLowerCase() !== "q") continue;
+			const trimmed = v?.trim() ?? "";
+			quality = /^(?:0(?:\.\d{0,3})?|1(?:\.0{0,3})?)$/.test(trimmed)
+				? Number(trimmed)
+				: 0;
+			break;
+		}
+		qualities.set(name, Math.max(qualities.get(name) ?? 0, quality));
+	}
+	const wildcard = qualities.get("*") ?? 0;
+	let selected: SseEncoding | undefined;
+	let selectedQuality = 0;
+	for (const encoding of ENCODINGS) {
+		const quality = qualities.get(encoding) ?? wildcard;
+		if (quality > selectedQuality) {
+			selected = encoding;
+			selectedQuality = quality;
+		}
+	}
+	const identityQuality = qualities.get("identity");
+	if (identityQuality !== undefined && identityQuality > selectedQuality) {
+		return undefined;
+	}
+	return selected;
+}
+
+function appendVaryAcceptEncoding(headers: Headers): void {
+	const current = headers.get("vary");
+	if (!current) {
+		headers.set("vary", "Accept-Encoding");
+		return;
+	}
+	const values = current.split(",").map((entry) => entry.trim().toLowerCase());
+	if (!values.includes("*") && !values.includes("accept-encoding")) {
+		headers.set("vary", `${current}, Accept-Encoding`);
+	}
+}
+
+function createStreamCompressor(encoding: SseEncoding): StreamCompressor {
+	switch (encoding) {
+		case "zstd":
+			// Level 6 activates lazy2 matching; a 1 MiB window (windowLog 20) keeps SSE history with 4x less RAM than W22.
+			return createZstdCompress({
+				params: {
+					[constants.ZSTD_c_compressionLevel]: 6,
+					[constants.ZSTD_c_windowLog]: 20,
+				},
+			});
+		case "br":
+			return createBrotliCompress({
+				params: { [constants.BROTLI_PARAM_QUALITY]: 5 },
+			});
+		case "gzip":
+			return createGzip({ level: 4 });
+	}
+}
+
+function flushOperation(encoding: SseEncoding): number {
+	switch (encoding) {
+		case "zstd":
+			return constants.ZSTD_e_flush;
+		case "br":
+			return constants.BROTLI_OPERATION_FLUSH;
+		case "gzip":
+			return constants.Z_SYNC_FLUSH;
+	}
+}
+
+type StreamReader = {
+	read(): Promise<{ done: boolean; value?: Uint8Array }>;
+	cancel(reason?: unknown): Promise<void>;
+	releaseLock(): void;
+};
+
+async function pumpCompressedStream(
+	reader: StreamReader,
+	compressor: StreamCompressor,
+	encoding: SseEncoding,
+): Promise<void> {
+	let sourceEnded = false;
+	const cancelSource = () => {
+		if (!sourceEnded) void reader.cancel().catch(() => {});
+	};
+	compressor.once("close", cancelSource);
+	const op = flushOperation(encoding);
+	try {
+		while (true) {
+			const { done, value } = await reader.read();
+			if (done || !value) {
+				sourceEnded = true;
+				break;
+			}
+			await new Promise<void>((resolve, reject) => {
+				compressor.write(value, (err) => (err ? reject(err) : resolve()));
+			});
+			await new Promise<void>((resolve) => {
+				compressor.flush(op, () => resolve());
+			});
+		}
+		if (!compressor.destroyed) {
+			await new Promise<void>((resolve) => {
+				compressor.end(() => resolve());
+			});
+		}
+	} catch (error) {
+		await reader.cancel(error).catch(() => {});
+		if (!compressor.destroyed) {
+			compressor.destroy(error instanceof Error ? error : new Error(String(error)));
+		}
+	} finally {
+		compressor.off("close", cancelSource);
+		reader.releaseLock();
+	}
+}
+
+/**
+ * Compresses a `text/event-stream` `Response` using the best client-supported encoding
+ * (`zstd` > `br` > `gzip`) with per-chunk flushing so SSE events arrive immediately.
+ */
+export function compressSseResponse(request: Request, response: Response): Response {
+	if (
+		!response.body ||
+		response.headers.has("content-encoding") ||
+		response.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase() !==
+			"text/event-stream"
+	) {
+		return response;
+	}
+	const encoding = negotiateEncoding(request.headers.get("accept-encoding"));
+	if (!encoding) {
+		return response;
+	}
+
+	const headers = new Headers(response.headers);
+	appendVaryAcceptEncoding(headers);
+	headers.set("content-encoding", encoding);
+	headers.delete("content-length");
+
+	const compressor = createStreamCompressor(encoding);
+	void pumpCompressedStream(response.body.getReader(), compressor, encoding);
+
+	const compressedBody: object = Readable.toWeb(compressor);
+	return new Response(compressedBody as ReadableStream<Uint8Array>, {
+		status: response.status,
+		statusText: response.statusText,
+		headers,
+	});
+}
+
+function compressPayloadSync(payload: string, encoding: SseEncoding): Uint8Array {
+	const bytes = Buffer.from(payload);
+	switch (encoding) {
+		case "zstd":
+			return Bun.zstdCompressSync(bytes, { level: 6 });
+		case "br":
+			return brotliCompressSync(bytes, {
+				params: { [constants.BROTLI_PARAM_QUALITY]: 5 },
+			});
+		case "gzip":
+			return Bun.gzipSync(bytes, { level: 4 });
+	}
+}
+
+function mergeHeaders(
+	extra?: ResponseHeaders,
+): Headers | Readonly<Record<string, string>> {
+	if (!extra) {
+		return sseHeaders;
+	}
+	const headers = new Headers(sseHeaders);
+	for (const [k, v] of new Headers(extra)) {
+		headers.set(k, v);
+	}
+	return headers;
+}
+
+/**
+ * Creates a Datastar SSE `Response` backed by a `ReadableStream`.
+ * Finite streams close after `onStart`; set `keepalive: true` for long-lived streams.
+ */
+export function sseStream(
+	onStart: (stream: SseStream) => Promise<void> | void,
+	options: SseStreamOptions = {},
+): Response {
+	let closed = false;
+	const body = new ReadableStream<Uint8Array>({
+		start(controller) {
+			let wrote = false;
+			const write = (frame: string | Uint8Array) => {
+				if (closed) {
+					return;
+				}
+				controller.enqueue(
+					typeof frame === "string" ? Buffer.from(frame) : frame,
+				);
+				wrote = true;
+			};
+			const close = () => {
+				if (closed) {
+					return;
+				}
+				closed = true;
+				try {
+					controller.close();
+				} catch {
+					// Already closed.
+				}
+			};
+			const stream: SseStream = {
+				get closed() {
+					return closed;
+				},
+				patchElements: (elements, opts) => write(patchElements(elements, opts)),
+				removeElements: (selector, opts) => write(removeElements(selector, opts)),
+				patchSignals: (signals, opts) => write(patchSignals(signals, opts)),
+				executeScript: (script, opts) => write(executeScript(script, opts)),
+				redirect: (url, opts) => write(redirect(url, opts)),
+				send: write,
+				close,
+			};
+
+			const finish = () => {
+				if (!options.keepalive) {
+					close();
+				} else if (!wrote) {
+					write(sseComment);
+				}
+			};
+			const fail = (error: unknown) => {
+				options.onAbort?.();
+				if (!closed) {
+					closed = true;
+					controller.error(error);
+				}
+			};
+
+			try {
+				const result = onStart(stream);
+				if (result instanceof Promise) {
+					result.then(finish, fail);
+					return;
+				}
+				finish();
+			} catch (error) {
+				fail(error);
+			}
+		},
+		cancel() {
+			closed = true;
+			options.onAbort?.();
+		},
+	});
+
+	const response = new Response(body, { headers: mergeHeaders(options.headers) });
+	return options.request ? compressSseResponse(options.request, response) : response;
+}
+
+/**
+ * Creates a Datastar SSE `Response` from an async generator yielding formatted frames.
+ * Uses Bun's native async generator `Response` body directly.
+ */
+export function sseGenerator(
+	generator: () => AsyncGenerator<string, void, unknown>,
+	options: SseResponseOptions = {},
+): Response {
+	const response = new Response(generator as unknown as ReadableStream, {
+		headers: mergeHeaders(options.headers),
+	});
+	return options.request ? compressSseResponse(options.request, response) : response;
+}
+
+/**
+ * Builds a finite Datastar SSE `Response`. Returns HTTP 204 when `events` is empty.
+ */
+export function sseResponse(
+	events: readonly DatastarEvent[] = [],
+	options: SseResponseOptions = {},
+): Response {
+	if (events.length === 0) {
+		return new Response(null, { status: 204 });
+	}
+	let payload = "";
+	for (let i = 0; i < events.length; i++) {
+		const event = events[i]!;
+		if (event.type === "elements") {
+			payload += patchElements(event.elements, event.options);
+		} else if (event.type === "remove") {
+			payload += removeElements(event.selector, event.options);
+		} else if (event.type === "signals") {
+			payload += patchSignals(event.signals, event.options);
+		} else if (event.type === "redirect") {
+			payload += redirect(event.url, event.options);
+		} else {
+			payload += executeScript(event.script, event.options);
+		}
+	}
+	const encoding = options.request
+		? negotiateEncoding(options.request.headers.get("accept-encoding"))
+		: undefined;
+	if (encoding) {
+		const headers = new Headers(mergeHeaders(options.headers));
+		appendVaryAcceptEncoding(headers);
+		headers.set("content-encoding", encoding);
+		return new Response(
+			compressPayloadSync(payload, encoding) as Uint8Array<ArrayBuffer>,
+			{
+				headers,
+			},
+		);
+	}
+	return new Response(payload, { headers: mergeHeaders(options.headers) });
+}
+
+export type HtmlResponseOptions = PatchElementsOptions & {
+	status?: number;
+	headers?: ResponseHeaders;
+	/** When provided, negotiates and applies compression (`zstd` > `br` > `gzip`). */
+	request?: Request;
+};
+
+/**
+ * Builds a `text/html; charset=utf-8` `Response` for full pages or one-shot Datastar HTML patches.
+ */
+export function htmlResponse(
+	elements: Html | string,
+	options: HtmlResponseOptions = {},
+): Response {
+	const html = elements instanceof Html ? elements.html : elements;
+	const headers = new Headers(options.headers);
+	if (!headers.has("content-type")) {
+		headers.set("content-type", "text/html; charset=utf-8");
+	}
+	if (options.selector) {
+		headers.set("datastar-selector", options.selector);
+	}
+	if (options.mode && options.mode !== "outer") {
+		headers.set("datastar-mode", options.mode);
+	}
+	if (options.useViewTransition) {
+		headers.set("datastar-use-view-transition", "true");
+	}
+	if (options.viewTransitionSelector) {
+		headers.set("datastar-view-transition-selector", options.viewTransitionSelector);
+	}
+	const encoding = options.request
+		? negotiateEncoding(options.request.headers.get("accept-encoding"))
+		: undefined;
+	if (encoding) {
+		appendVaryAcceptEncoding(headers);
+		headers.set("content-encoding", encoding);
+		return new Response(
+			compressPayloadSync(html, encoding) as Uint8Array<ArrayBuffer>,
+			{ status: options.status, headers },
+		);
+	}
+	return new Response(html, { status: options.status, headers });
+}
+
+export type SignalsResponseOptions = {
+	onlyIfMissing?: boolean;
+	status?: number;
+	headers?: ResponseHeaders;
+	/** When provided, negotiates and applies compression (`zstd` > `br` > `gzip`). */
+	request?: Request;
+};
+
+/**
+ * Builds an `application/json` `Response` for one-shot Datastar signal patches.
+ */
+export function signalsResponse(
+	signals: Partial<SignalsRecord> | Record<string, unknown> | string,
+	options: SignalsResponseOptions = {},
+): Response {
+	const payload = typeof signals === "string" ? signals : JSON.stringify(signals);
+	const headers = new Headers(options.headers);
+	if (!headers.has("content-type")) {
+		headers.set("content-type", "application/json; charset=utf-8");
+	}
+	if (options.onlyIfMissing) {
+		headers.set("datastar-only-if-missing", "true");
+	}
+	const encoding = options.request
+		? negotiateEncoding(options.request.headers.get("accept-encoding"))
+		: undefined;
+	if (encoding) {
+		appendVaryAcceptEncoding(headers);
+		headers.set("content-encoding", encoding);
+		return new Response(
+			compressPayloadSync(payload, encoding) as Uint8Array<ArrayBuffer>,
+			{ status: options.status, headers },
+		);
+	}
+	return new Response(payload, { status: options.status, headers });
+}
+
+/**
+ * Structural validator interface compatible with `@earendil-works/pi-schema`
+ * (`Validator.validate` and `CoercingValidator.parse`) or any custom parser function.
+ */
+export type SignalValidator<T> =
+	| {
+			parse(
+				value: unknown,
+			):
+				| { readonly ok: true; readonly value: T }
+				| { readonly ok: false; readonly errors: readonly unknown[] };
+	  }
+	| {
+			validate(
+				value: unknown,
+			):
+				| { readonly ok: true; readonly value: T }
+				| { readonly ok: false; readonly errors: readonly unknown[] };
+	  }
+	| ((value: unknown) => T);
+
+export class SignalValidationError extends Error {
+	readonly errors: readonly unknown[];
+
+	constructor(message: string, errors: readonly unknown[]) {
+		super(message);
+		this.name = "SignalValidationError";
+		this.errors = errors;
+	}
+}
+
+/**
+ * Reads Datastar client signals from a `Request` (`?datastar=` on GET/DELETE, JSON body otherwise).
+ * Optionally validates and types the payload with a `pi-schema` validator or custom parser.
+ */
+export async function readSignals<T = Record<string, unknown>>(
+	request: Request,
+): Promise<T>;
+export async function readSignals<T>(
+	request: Request,
+	validator: SignalValidator<T>,
+): Promise<T>;
+export async function readSignals<T = Record<string, unknown>>(
+	request: Request,
+	validator?: SignalValidator<T>,
+): Promise<T | Record<string, unknown>> {
+	let parsed: unknown;
+
+	if (request.method === "GET" || request.method === "DELETE") {
+		const url = new URL(request.url);
+		const rawParam = url.searchParams.get("datastar");
+		if (rawParam === null) {
+			throw new Error("Missing datastar query parameter.");
+		}
+		parsed = JSON.parse(rawParam);
+	} else {
+		parsed = await request.json();
+	}
+
+	if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+		throw new TypeError("Datastar signals must be a JSON object.");
+	}
+
+	if (!validator) {
+		return parsed as Record<string, unknown>;
+	}
+
+	if (typeof validator === "function") {
+		return validator(parsed);
+	}
+
+	const result =
+		"parse" in validator ? validator.parse(parsed) : validator.validate(parsed);
+	if (!result.ok) {
+		throw new SignalValidationError("Invalid Datastar signals.", result.errors);
+	}
+	return result.value;
+}

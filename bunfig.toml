@@ -1,0 +1,10 @@
+[test]
+root = "tests"
+preload = ["./src/preload.ts"]
+
+[fmt]
+printWidth = 90
+tabWidth = 4
+useTabs = true
+sortImports = true
+sortPackageJson = true

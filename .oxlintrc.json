@@ -1,0 +1,7 @@
+{
+	"$schema": "./node_modules/oxlint/configuration_schema.json",
+	"rules": {
+		"oxc/no-accumulating-spread": "error"
+	},
+	"ignorePatterns": ["node_modules/**"]
+}
