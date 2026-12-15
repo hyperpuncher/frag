@@ -57,7 +57,7 @@ variables in enclosing typescript scope (props, locals, imports, loop vars, opti
 - pass modifier objects to `data-on:*`, `data-init`, `data-on-interval`, `data-on-intersect`, `data-on-signal-patch`:
   `data-on:input={{ debounce: "50ms", prevent: true, run: () => ds.get(url) }}`
 - or use underscore modifier syntax in attribute names: `data-on:input__debounce_50ms`.
-- `data-signals` accepts plain objects (`data-signals={{ query: "", _busy: false }}`).
+- `data-signals` accepts plain objects (`data-signals={{ query: "", _busy: false }}`), and `data-signals:foo={value}` auto-serializes strings/values (do not wrap in `JSON.stringify`).
 - `data-class`, `data-attr`, `data-style`, `data-animate` accept object maps with arrow values.
 - prefer `data-on-signal-patch` + `data-on-signal-patch-filter` over `data-effect` with dummy reads when only reacting to signal changes.
 
