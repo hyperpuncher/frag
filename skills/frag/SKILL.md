@@ -31,7 +31,7 @@ import `$`, `$$`, and `ds` from `"frag"`:
 - **signals**: `$.foo` compiles to `$foo`.
 - **rocket scoped signals**: `$$.foo` compiles to `$$foo`.
 - **actions**: `ds.get`, `ds.post`, `ds.put`, `ds.patch`, `ds.delete`, `ds.peek`, `ds.setAll`, `ds.toggleAll`, `ds.clipboard`, `ds.fit`, `ds.intl` compile to `@<action>`.
-- **standalone expression**: `ds(() => ...)` compiles to a datastar expression string.
+- **standalone expression**: `ds(() => ...)` compiles to a reusable datastar expression string. inside JSX `data-*` props, pass arrows directly (including conditionals like `data-on:pointerenter={active && (() => ($._hot = id))}`, no `ds()` or `: undefined` needed).
 - **never use `$`, `$$`, or `ds.<action>` outside a `data-*` arrow or `ds()`** (enforced at compile time).
 
 ### handler parameter order
