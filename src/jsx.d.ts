@@ -36,89 +36,348 @@ type EvtPointer = DomType<"PointerEvent">;
 type EvtFocus = DomType<"FocusEvent">;
 type EvtAny = DomType<"Event">;
 
-type DatastarEventMap = {
-	click: EvtMouse;
-	dblclick: EvtMouse;
-	mousedown: EvtMouse;
-	mouseup: EvtMouse;
-	mousemove: EvtMouse;
-	mouseenter: EvtMouse;
-	mouseleave: EvtMouse;
-	contextmenu: EvtMouse;
-	keydown: EvtKeyboard;
-	keyup: EvtKeyboard;
-	pointerdown: EvtPointer;
-	pointerup: EvtPointer;
-	pointermove: EvtPointer;
-	pointerenter: EvtPointer;
-	pointerleave: EvtPointer;
-	pointercancel: EvtPointer;
-	focus: EvtFocus;
-	blur: EvtFocus;
-	focusin: EvtFocus;
-	focusout: EvtFocus;
-	input: DomType<"InputEvent">;
-	submit: DomType<"SubmitEvent">;
-	dragstart: DomType<"DragEvent">;
-	dragenter: DomType<"DragEvent">;
-	dragover: DomType<"DragEvent">;
-	dragleave: DomType<"DragEvent">;
-	dragend: DomType<"DragEvent">;
-	drop: DomType<"DragEvent">;
-	wheel: DomType<"WheelEvent">;
-	copy: DomType<"ClipboardEvent">;
-	cut: DomType<"ClipboardEvent">;
-	paste: DomType<"ClipboardEvent">;
-	change: EvtAny;
-	close: EvtAny;
-	scroll: EvtAny;
-	scrollend: EvtAny;
-	resize: EvtAny;
-	selectionchange: EvtAny;
-	visibilitychange: EvtAny;
-	load: EvtAny;
-	error: EvtAny;
-	popstate: EvtAny;
-	hashchange: EvtAny;
-	beforeunload: EvtAny;
-	pageshow: EvtAny;
-	pagehide: EvtAny;
-	beforetoggle: DomType<"ToggleEvent">;
-	toggle: DomType<"ToggleEvent">;
-	command: DomType<"Event"> & {
-		readonly command: string;
-		readonly source: DomType<"Element"> | null;
-	};
-	"datastar-fetch": DatastarFetchEvent;
-	"datastar-signal-patch": DomType<"CustomEvent"> & {
-		readonly detail: Record<string, unknown>;
-	};
-	"datastar-ready": EvtAny;
-};
-
-type AllDatastarEvents = DatastarEventMap & CustomEvents;
-
-type DatastarEventAttributes<El> = {
+interface DatastarStandardEventAttributes<El> {
 	/**
-	 * Attaches a DOM event listener and runs the expression when the event fires.
-	 * Accepts a raw expression string, a typed arrow `(evt, el) => ...`, or a modifier config object (`{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`).
-	 *
+	 * Fires when the element is clicked (`data-on:click`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
 	 * @see https://data-star.dev/reference/attributes#data-on
 	 */
-	[K in Extract<keyof AllDatastarEvents, string> as `data-on:${K}`]?: DatastarOnAttr<
+	"data-on:click"?: DatastarOnAttr<El, EvtMouse>;
+	/**
+	 * Fires when the element is double-clicked (`data-on:dblclick`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:dblclick"?: DatastarOnAttr<El, EvtMouse>;
+	/**
+	 * Fires when a mouse button is pressed on the element (`data-on:mousedown`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:mousedown"?: DatastarOnAttr<El, EvtMouse>;
+	/**
+	 * Fires when a mouse button is released on the element (`data-on:mouseup`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:mouseup"?: DatastarOnAttr<El, EvtMouse>;
+	/**
+	 * Fires when the mouse pointer moves over the element (`data-on:mousemove`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:mousemove"?: DatastarOnAttr<El, EvtMouse>;
+	/**
+	 * Fires when the mouse pointer enters the element (`data-on:mouseenter`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:mouseenter"?: DatastarOnAttr<El, EvtMouse>;
+	/**
+	 * Fires when the mouse pointer leaves the element (`data-on:mouseleave`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:mouseleave"?: DatastarOnAttr<El, EvtMouse>;
+	/**
+	 * Fires when the context menu is triggered on the element (`data-on:contextmenu`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:contextmenu"?: DatastarOnAttr<El, EvtMouse>;
+	/**
+	 * Fires when a key is pressed (`data-on:keydown`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:keydown"?: DatastarOnAttr<El, EvtKeyboard>;
+	/**
+	 * Fires when a key is released (`data-on:keyup`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:keyup"?: DatastarOnAttr<El, EvtKeyboard>;
+	/**
+	 * Fires when a pointer becomes active (`data-on:pointerdown`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:pointerdown"?: DatastarOnAttr<El, EvtPointer>;
+	/**
+	 * Fires when a pointer is no longer active (`data-on:pointerup`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:pointerup"?: DatastarOnAttr<El, EvtPointer>;
+	/**
+	 * Fires when a pointer changes coordinates (`data-on:pointermove`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:pointermove"?: DatastarOnAttr<El, EvtPointer>;
+	/**
+	 * Fires when a pointer enters the element (`data-on:pointerenter`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:pointerenter"?: DatastarOnAttr<El, EvtPointer>;
+	/**
+	 * Fires when a pointer leaves the element (`data-on:pointerleave`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:pointerleave"?: DatastarOnAttr<El, EvtPointer>;
+	/**
+	 * Fires when a pointer interaction is cancelled (`data-on:pointercancel`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:pointercancel"?: DatastarOnAttr<El, EvtPointer>;
+	/**
+	 * Fires when the element receives focus (`data-on:focus`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:focus"?: DatastarOnAttr<El, EvtFocus>;
+	/**
+	 * Fires when the element loses focus (`data-on:blur`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:blur"?: DatastarOnAttr<El, EvtFocus>;
+	/**
+	 * Fires when the element or a descendant receives focus (`data-on:focusin`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:focusin"?: DatastarOnAttr<El, EvtFocus>;
+	/**
+	 * Fires when the element or a descendant loses focus (`data-on:focusout`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:focusout"?: DatastarOnAttr<El, EvtFocus>;
+	/**
+	 * Fires synchronously whenever the value of an input, select, or textarea changes (`data-on:input`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:input"?: DatastarOnAttr<El, DomType<"InputEvent">>;
+	/**
+	 * Fires when a `<form>` is submitted (`data-on:submit`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:submit"?: DatastarOnAttr<El, DomType<"SubmitEvent">>;
+	/**
+	 * Fires when dragging of the element starts (`data-on:dragstart`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:dragstart"?: DatastarOnAttr<El, DomType<"DragEvent">>;
+	/**
+	 * Fires when a dragged item enters a drop target (`data-on:dragenter`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:dragenter"?: DatastarOnAttr<El, DomType<"DragEvent">>;
+	/**
+	 * Fires while a dragged item is over a drop target (`data-on:dragover`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:dragover"?: DatastarOnAttr<El, DomType<"DragEvent">>;
+	/**
+	 * Fires when a dragged item leaves a drop target (`data-on:dragleave`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:dragleave"?: DatastarOnAttr<El, DomType<"DragEvent">>;
+	/**
+	 * Fires when a drag operation ends (`data-on:dragend`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:dragend"?: DatastarOnAttr<El, DomType<"DragEvent">>;
+	/**
+	 * Fires when a dragged item is dropped on a valid drop target (`data-on:drop`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:drop"?: DatastarOnAttr<El, DomType<"DragEvent">>;
+	/**
+	 * Fires when a mouse wheel or trackpad scroll gesture occurs (`data-on:wheel`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:wheel"?: DatastarOnAttr<El, DomType<"WheelEvent">>;
+	/**
+	 * Fires when the user copies content (`data-on:copy`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:copy"?: DatastarOnAttr<El, DomType<"ClipboardEvent">>;
+	/**
+	 * Fires when the user cuts content (`data-on:cut`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:cut"?: DatastarOnAttr<El, DomType<"ClipboardEvent">>;
+	/**
+	 * Fires when the user pastes content (`data-on:paste`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:paste"?: DatastarOnAttr<El, DomType<"ClipboardEvent">>;
+	/**
+	 * Fires when a form control value is committed (`data-on:change`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:change"?: DatastarOnAttr<El, EvtAny>;
+	/**
+	 * Fires when a `<dialog>` is closed (`data-on:close`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:close"?: DatastarOnAttr<El, EvtAny>;
+	/**
+	 * Fires when the element or document scrolls (`data-on:scroll`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:scroll"?: DatastarOnAttr<El, EvtAny>;
+	/**
+	 * Fires when scrolling finishes (`data-on:scrollend`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:scrollend"?: DatastarOnAttr<El, EvtAny>;
+	/**
+	 * Fires when the viewport resizes (`data-on:resize`, usually with `window: true`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:resize"?: DatastarOnAttr<El, EvtAny>;
+	/**
+	 * Fires when the text selection changes (`data-on:selectionchange`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:selectionchange"?: DatastarOnAttr<El, EvtAny>;
+	/**
+	 * Fires when document visibility changes (`data-on:visibilitychange`, with `document: true`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:visibilitychange"?: DatastarOnAttr<El, EvtAny>;
+	/**
+	 * Fires when the resource finishes loading (`data-on:load`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:load"?: DatastarOnAttr<El, EvtAny>;
+	/**
+	 * Fires when an error occurs loading a resource (`data-on:error`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:error"?: DatastarOnAttr<El, EvtAny>;
+	/**
+	 * Fires when the active history entry changes (`data-on:popstate`, with `window: true`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:popstate"?: DatastarOnAttr<El, EvtAny>;
+	/**
+	 * Fires when the URL hash changes (`data-on:hashchange`, with `window: true`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:hashchange"?: DatastarOnAttr<El, EvtAny>;
+	/**
+	 * Fires before the window is unloaded (`data-on:beforeunload`, with `window: true`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:beforeunload"?: DatastarOnAttr<El, EvtAny>;
+	/**
+	 * Fires when a session history entry is shown (`data-on:pageshow`, with `window: true`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:pageshow"?: DatastarOnAttr<El, EvtAny>;
+	/**
+	 * Fires when a session history entry is hidden (`data-on:pagehide`, with `window: true`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:pagehide"?: DatastarOnAttr<El, EvtAny>;
+	/**
+	 * Fires before a popover or `<details>` toggles (`data-on:beforetoggle`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:beforetoggle"?: DatastarOnAttr<El, DomType<"ToggleEvent">>;
+	/**
+	 * Fires after a popover or `<details>` toggles (`data-on:toggle`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:toggle"?: DatastarOnAttr<El, DomType<"ToggleEvent">>;
+	/**
+	 * Fires when an Invoker Command (`command` / `commandfor`) targets this element (`data-on:command`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:command"?: DatastarOnAttr<
 		El,
-		AllDatastarEvents[K]
+		DomType<"Event"> & {
+			readonly command: string;
+			readonly source: DomType<"Element"> | null;
+		}
+	>;
+	/**
+	 * Fires during Datastar fetch lifecycle (`started`, `finished`, `error`, `retrying`, `retries-failed`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:datastar-fetch"?: DatastarOnAttr<El, DatastarFetchEvent>;
+	/**
+	 * Fires when Datastar patches signals (`evt.detail` contains the patched signal diff).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:datastar-signal-patch"?: DatastarOnAttr<
+		El,
+		DomType<"CustomEvent"> & {
+			readonly detail: Record<string, unknown>;
+		}
+	>;
+	/**
+	 * Fires when Datastar finishes initializing (`data-on:datastar-ready`).
+	 * Accepts a raw expression string, `(evt, el) => ...`, or `{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`.
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
+	"data-on:datastar-ready"?: DatastarOnAttr<El, EvtAny>;
+}
+
+type DatastarEventAttributes<El> = DatastarStandardEventAttributes<El> & {
+	[K in Extract<keyof CustomEvents, string> as `data-on:${K}`]?: DatastarOnAttr<
+		El,
+		CustomEvents[K]
 	>;
 } & {
-	/**
-	 * Attaches a DOM event listener with inline `__modifier` suffixes (e.g. `__prevent`, `__debounce.150ms`, `__window`).
-	 * Accepts a raw expression string or a typed arrow `(evt, el) => ...`.
-	 *
-	 * @see https://data-star.dev/reference/attributes#data-on
-	 */
 	[
-		K in Extract<keyof AllDatastarEvents, string> as `data-on:${K}__${string}`
-	]?: DatastarEventExpr<El, AllDatastarEvents[K]>;
+		K in keyof DatastarStandardEventAttributes<El> as `${K & string}__${string}`
+	]?: DatastarStandardEventAttributes<El>[K] extends
+		DatastarOnAttr<El, infer Evt> | undefined
+		? DatastarEventExpr<El, Evt>
+		: never;
+} & {
+	[
+		K in Extract<keyof CustomEvents, string> as `data-on:${K}__${string}`
+	]?: DatastarEventExpr<El, CustomEvents[K]>;
 };
 
 interface AriaAttributes {
