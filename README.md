@@ -53,7 +53,9 @@ await Bun.build({
 
 > when using `compile` (standalone binaries), pass `compile: { outfile: "...", autoloadBunfig: false }` so the binary does not try to load `frag/preload` from `bunfig.toml` at runtime
 
-> coding agents can load [`skills/frag/SKILL.md`](./skills/frag/SKILL.md) for concise authoring rules
+## agent skill
+
+[`skills/frag/SKILL.md`](./skills/frag/SKILL.md)
 
 ## typed signals and events
 
