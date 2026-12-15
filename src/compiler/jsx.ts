@@ -2,9 +2,9 @@ import {
 	isDatastarObjectAttr,
 	isModifiableRunAttr,
 	normalizeDataAttr,
-} from "../datastar.ts";
-import { escapeAttr, escapeHtml } from "../escape.ts";
-import { _attr, isVoidElement } from "../html.ts";
+} from "../datastar";
+import { escapeAttr, escapeHtml } from "../escape";
+import { _attr, isVoidElement } from "../html";
 import {
 	collectScopeAt,
 	compileDatastarAttrInto,
@@ -13,7 +13,7 @@ import {
 	extractPatternNames,
 	parseDatastarArrow,
 	rewriteDatastarPropsInExpr,
-} from "./datastar.ts";
+} from "./datastar";
 import {
 	emitParts,
 	findMatchingBrace,
@@ -33,7 +33,7 @@ import {
 	splitTopLevel,
 	stripOuterParens,
 	type UsedHelpers,
-} from "./scanner.ts";
+} from "./scanner";
 
 export const FACTORY = "__frag_h";
 export const FRAGMENT = "__frag_f";

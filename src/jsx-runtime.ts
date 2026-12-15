@@ -1,6 +1,6 @@
-import { Fragment, type Html } from "./html.ts";
+import { Fragment, type Html } from "./html";
 
-export type { JSX } from "./jsx.d.ts";
+export type { JSX } from "./jsx.d";
 export { Fragment };
 
 const UNCOMPILED_ERROR =

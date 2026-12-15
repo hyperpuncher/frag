@@ -4,8 +4,8 @@ import {
 	isDatastarObjectAttr,
 	isModifiableRunAttr,
 	normalizeDataAttr,
-} from "./datastar.ts";
-import { escapeAttr, escapeHtml } from "./escape.ts";
+} from "./datastar";
+import { escapeAttr, escapeHtml } from "./escape";
 
 /** Trusted, already-rendered HTML fragment. Inserted unescaped inside JSX. */
 export class Html {

@@ -1,3 +1,3 @@
-import { fragPlugin } from "./plugin.ts";
+import { fragPlugin } from "./plugin";
 
 Bun.plugin(fragPlugin());

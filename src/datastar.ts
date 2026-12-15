@@ -1,4 +1,4 @@
-import { escapeAttr } from "./escape.ts";
+import { escapeAttr } from "./escape";
 
 /**
  * Augment this interface in your app to get full TypeScript type checking,

@@ -10,9 +10,9 @@ import {
 	type ZstdCompress,
 } from "node:zlib";
 
-import type { SignalsRecord } from "./datastar.ts";
-import { escapeAttr } from "./escape.ts";
-import { Html } from "./html.ts";
+import type { SignalsRecord } from "./datastar";
+import { escapeAttr } from "./escape";
+import { Html } from "./html";
 
 const ENCODINGS = ["zstd", "br", "gzip"] as const;
 

@@ -6,8 +6,8 @@ import {
 	isDatastarObjectAttr,
 	isModifiableRunAttr,
 	normalizeDataAttr,
-} from "../datastar.ts";
-import { escapeAttr } from "../escape.ts";
+} from "../datastar";
+import { escapeAttr } from "../escape";
 type ExprTransformer = (
 	code: string,
 	used: UsedHelpers,
@@ -41,7 +41,7 @@ import {
 	splitTopLevel,
 	stripOuterParens,
 	type UsedHelpers,
-} from "./scanner.ts";
+} from "./scanner";
 
 type ParsedDatastarArrow = {
 	body: string;

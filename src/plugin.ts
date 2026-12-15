@@ -1,8 +1,8 @@
 import type { BunPlugin } from "bun";
 
-import { assertNoStrayAmbientRefs } from "./compiler/datastar.ts";
-import { FACTORY, FRAGMENT, transformExpr } from "./compiler/jsx.ts";
-import { importsFrom, type UsedHelpers } from "./compiler/scanner.ts";
+import { assertNoStrayAmbientRefs } from "./compiler/datastar";
+import { FACTORY, FRAGMENT, transformExpr } from "./compiler/jsx";
+import { importsFrom, type UsedHelpers } from "./compiler/scanner";
 
 const TSCONFIG = JSON.stringify({
 	compilerOptions: {
