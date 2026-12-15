@@ -24,25 +24,47 @@ export type PatchMode =
 
 export type PatchNamespace = "html" | "svg" | "mathml";
 
+/** Common SSE frame metadata options. */
 export type SseEventOptions = {
+	/** SSE `id:` field for resumable streams. */
 	eventId?: string;
+	/** SSE `retry:` reconnection delay in milliseconds. */
 	retryDuration?: number;
 };
 
+/**
+ * Options for `datastar-patch-elements` frames.
+ *
+ * @see https://data-star.dev/reference/sse_events#datastar-patch-elements
+ */
 export type PatchElementsOptions = SseEventOptions & {
+	/** CSS selector targeting the DOM node to patch (defaults to matching by `id`). */
 	selector?: string;
+	/** Patch strategy (`"outer"` default, `"inner"`, `"replace"`, `"prepend"`, `"append"`, `"before"`, `"after"`, `"remove"`). */
 	mode?: PatchMode;
+	/** Element namespace (`"html"` default, `"svg"`, or `"mathml"`). */
 	namespace?: PatchNamespace;
+	/** Wrap the DOM patch in `document.startViewTransition()`. */
 	useViewTransition?: boolean;
+	/** Scope the view transition to a specific CSS selector. */
 	viewTransitionSelector?: string;
 };
 
+/**
+ * Options for `datastar-patch-signals` frames.
+ *
+ * @see https://data-star.dev/reference/sse_events#datastar-patch-signals
+ */
 export type PatchSignalsOptions = SseEventOptions & {
+	/** Patch signals only if they do not already exist on the client. */
 	onlyIfMissing?: boolean;
 };
 
+/** Options for `executeScript` / `redirect` frames. */
 export type ExecuteScriptOptions = SseEventOptions & {
+	/** Remove the `<script>` tag automatically after execution (default: `true`). */
 	autoRemove?: boolean;
+	/** Extra attributes added to the `<script>` tag (e.g. `{ type: "module" }`). */
 	attributes?: Record<string, string | boolean>;
 };
 
@@ -57,17 +79,26 @@ export type DatastarEvent =
 	| { type: "script"; script: string; options?: ExecuteScriptOptions }
 	| { type: "redirect"; url: string; options?: ExecuteScriptOptions };
 
+/** Handle passed to the `sseStream(onStart)` callback for emitting Datastar SSE frames. */
 export type SseStream = {
+	/** `true` once the stream has been closed or aborted by the client. */
 	readonly closed: boolean;
+	/** Emit a `datastar-patch-elements` frame. */
 	patchElements(elements: Html | string, options?: PatchElementsOptions): void;
+	/** Emit a `datastar-patch-elements` frame with `mode: "remove"`. */
 	removeElements(selector: string, options?: SseEventOptions): void;
+	/** Emit a `datastar-patch-signals` frame. */
 	patchSignals(
 		signals: Partial<SignalsRecord> | Record<string, unknown> | string,
 		options?: PatchSignalsOptions,
 	): void;
+	/** Append and run a `<script>` element via `datastar-patch-elements`. */
 	executeScript(script: string, options?: ExecuteScriptOptions): void;
+	/** Navigate the browser to `url` safely via `executeScript`. */
 	redirect(url: string, options?: ExecuteScriptOptions): void;
+	/** Send a raw pre-formatted SSE frame string. */
 	send(frame: string): void;
+	/** Close the SSE stream cleanly. */
 	close(): void;
 };
 
@@ -80,7 +111,9 @@ export type SseResponseOptions = {
 };
 
 export type SseStreamOptions = SseResponseOptions & {
+	/** Keep the stream open after `onStart` resolves and send an initial `:` comment to flush headers. */
 	keepalive?: boolean;
+	/** Called when the client disconnects or cancels the stream. */
 	onAbort?: () => void;
 };
 

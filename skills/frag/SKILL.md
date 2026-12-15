@@ -17,8 +17,8 @@ fast, typesafe, safe-by-default jsx html compiler and datastar sse toolkit for b
 ## core jsx rules
 
 - **sync only**: `JSX.Element` is `Html`. never write `async` components or return promises as children.
-- **render to string**: call `render(<div ... />)` at boundaries that return `string` (compiled directly to a string expression with no `Html` wrapper).
-- **safe by default**: all text children and attributes are escaped automatically. use `raw(html)` only for trusted html strings.
+- **render to string**: prefer `render(<div ... />)` over `String(<div ... />)` at boundaries that return `string` (the compiler unwraps `render()` directly to a string expression with no `Html` wrapper).
+- **safe by default**: all text children and attributes are escaped automatically. wrap trusted html/svg strings (such as `import icon from "./x.svg" with { type: "text" }` or iconify `data.body`) in `raw()`.
 - **class and style**:
     - `class` accepts strings, arrays (`["btn", active && "is-active"]`), or objects (`{ active: true }`).
     - `style` accepts strings or objects with camelCase keys and CSS custom properties (`{ backgroundColor: "red", "--gap": "4px" }`).

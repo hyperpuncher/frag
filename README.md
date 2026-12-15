@@ -53,6 +53,8 @@ await Bun.build({
 
 > when using `compile` (standalone binaries), pass `compile: { outfile: "...", autoloadBunfig: false }` so the binary does not try to load `frag/preload` from `bunfig.toml` at runtime
 
+> coding agents can load [`skills/frag/SKILL.md`](./skills/frag/SKILL.md) for concise authoring rules
+
 ## typed signals and events
 
 augment `Signals` and `CustomEvents` to get autocomplete and type checking on `$.*`, `data-signals`, and custom `data-on:*` events:
