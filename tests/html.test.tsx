@@ -17,6 +17,10 @@ describe("frag JSX rendering", () => {
 				{raw("<em>trusted</em>")}
 			</button>
 		);
+		const MaybeError = (props: { error: string }) =>
+			props.error && <span class="err">{props.error}</span>;
+		expect(render(<MaybeError error="" />)).toBe("");
+		expect(render(<MaybeError error="oops" />)).toBe('<span class="err">oops</span>');
 		expect(el).toBeInstanceOf(Html);
 		expect(el.toString()).toBe(
 			'<button type="button"><svg aria-hidden="true"><use href="#send"></use></svg>&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt; &amp; go<em>trusted</em></button>',

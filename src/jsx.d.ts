@@ -396,6 +396,66 @@ interface DatastarAttributes<
 	 */
 	"data-attr"?: DatastarExpr<El> | DatastarTypedExprMap<El>;
 	/**
+	 * Sets the `disabled` boolean attribute reactively when the expression is truthy.
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-attr
+	 */
+	"data-attr:disabled"?: DatastarExpr<El> | boolean;
+	/**
+	 * Sets the `hidden` attribute reactively when the expression is truthy.
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-attr
+	 */
+	"data-attr:hidden"?: DatastarExpr<El> | boolean;
+	/**
+	 * Sets the `open` boolean attribute reactively (e.g. on `<details>` or `<dialog>`).
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-attr
+	 */
+	"data-attr:open"?: DatastarExpr<El> | boolean;
+	/**
+	 * Sets the `checked` boolean attribute reactively on checkboxes or radios.
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-attr
+	 */
+	"data-attr:checked"?: DatastarExpr<El> | boolean;
+	/**
+	 * Sets the `value` attribute reactively to the result of the expression.
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-attr
+	 */
+	"data-attr:value"?: DatastarExpr<El> | number;
+	/**
+	 * Sets `aria-busy` reactively (pair with `data-indicator` during requests).
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-attr
+	 */
+	"data-attr:aria-busy"?: DatastarExpr<El> | boolean;
+	/**
+	 * Sets `aria-expanded` reactively for disclosures, menus, and popovers.
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-attr
+	 */
+	"data-attr:aria-expanded"?: DatastarExpr<El> | boolean;
+	/**
+	 * Sets `aria-pressed` reactively for toggle buttons.
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-attr
+	 */
+	"data-attr:aria-pressed"?: DatastarExpr<El> | boolean;
+	/**
+	 * Sets `aria-selected` reactively for tabs and listbox options.
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-attr
+	 */
+	"data-attr:aria-selected"?: DatastarExpr<El> | boolean;
+	/**
+	 * Sets `aria-disabled` reactively without removing the element from tab order.
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-attr
+	 */
+	"data-attr:aria-disabled"?: DatastarExpr<El> | boolean;
+	/**
 	 * Sets a single HTML attribute reactively to the result of the expression (removes it when `false` / `null` / `undefined`).
 	 *
 	 * @see https://data-star.dev/reference/attributes#data-attr
@@ -1071,6 +1131,7 @@ interface SvgAttributes extends HtmlAttributes<DomType<"SVGElement">> {
 
 export namespace JSX {
 	export type Element = Html;
+	export type ElementType = keyof IntrinsicElements | ((props: any) => Child);
 
 	export interface ElementChildrenAttribute {
 		children: {};
