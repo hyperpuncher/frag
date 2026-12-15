@@ -762,6 +762,8 @@ interface HtmlAttributes<El = DomType<"HTMLElement">>
 	draggable?: Booleanish;
 	enterkeyhint?: "enter" | "done" | "go" | "next" | "previous" | "search" | "send";
 	exportparts?: string;
+	headingoffset?: Numberish;
+	headingreset?: boolean;
 	hidden?: boolean | "until-found" | "";
 	id?: string;
 	inert?: boolean;
@@ -839,6 +841,7 @@ interface FormAttributes extends HtmlAttributes<DomType<"HTMLFormElement">> {
 
 interface IframeAttributes extends HtmlAttributes<DomType<"HTMLIFrameElement">> {
 	allow?: string;
+	credentialless?: boolean;
 	allowfullscreen?: boolean;
 	height?: Numberish;
 	loading?: "eager" | "lazy";
@@ -868,6 +871,8 @@ interface ImgAttributes extends HtmlAttributes<DomType<"HTMLImageElement">> {
 
 interface InputAttributes extends HtmlAttributes<DomType<"HTMLInputElement">> {
 	accept?: string;
+	alpha?: boolean;
+	colorspace?: "limited-srgb" | "display-p3";
 	alt?: string;
 	autocomplete?: string;
 	capture?: boolean | "user" | "environment";
@@ -899,6 +904,7 @@ interface InputAttributes extends HtmlAttributes<DomType<"HTMLInputElement">> {
 	step?: Numberish;
 	type?: string;
 	value?: string | number;
+	webkitdirectory?: boolean;
 	width?: Numberish;
 }
 
@@ -947,6 +953,7 @@ interface MetaAttributes extends HtmlAttributes<DomType<"HTMLMetaElement">> {
 	"http-equiv"?: string;
 	media?: string;
 	name?: string;
+	property?: string;
 }
 
 interface OptionAttributes extends HtmlAttributes<DomType<"HTMLOptionElement">> {
@@ -999,6 +1006,7 @@ interface TableCellAttributes extends HtmlAttributes<DomType<"HTMLTableCellEleme
 
 interface TemplateAttributes extends HtmlAttributes<DomType<"HTMLTemplateElement">> {
 	shadowrootmode?: "open" | "closed";
+	shadowrootslotassignment?: "named" | "manual";
 	shadowrootdelegatesfocus?: boolean;
 	shadowrootclonable?: boolean;
 	shadowrootserializable?: boolean;
@@ -1252,6 +1260,7 @@ export namespace JSX {
 			value?: Numberish;
 		};
 		select: SelectAttributes;
+		selectedcontent: HtmlAttributes;
 		textarea: TextareaAttributes;
 
 		// Interactive
