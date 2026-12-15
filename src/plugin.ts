@@ -18,8 +18,17 @@ const TRANSPILERS = {
 	ts: new Bun.Transpiler({ loader: "ts" }),
 };
 
+function detectImportSource(): string {
+	const match = import.meta.url.match(
+		/\/node_modules\/((?:@[^/]+\/)?[^/]+)\/src\/plugin\.ts$/,
+	);
+	return match?.[1] ?? "frag";
+}
+
+const DEFAULT_IMPORT_SOURCE = detectImportSource();
+
 export type FragPluginOptions = {
-	/** Package specifier for runtime helpers. Defaults to `"frag"`. */
+	/** Package specifier for runtime helpers. Auto-detected from install path (`"frag"` or `"@hyperpuncher/frag"`). */
 	importSource?: string;
 	/** File filter regex for the Bun plugin. Defaults to `/\.[jt]sx$/`. */
 	filter?: RegExp;
@@ -55,7 +64,7 @@ function restoreImportAttributes(source: string, js: string): string {
 export function transformFrag(
 	source: string,
 	loader: "tsx" | "jsx" | "ts" = "tsx",
-	importSource = "frag",
+	importSource = DEFAULT_IMPORT_SOURCE,
 	filePath?: string,
 ): string {
 	const js = restoreImportAttributes(source, TRANSPILERS[loader].transformSync(source));
@@ -77,7 +86,7 @@ export function transformFrag(
 
 /** Bun plugin that compiles JSX/TSX into flat string concatenation at build and load time. */
 export function fragPlugin(options: FragPluginOptions = {}): BunPlugin {
-	const importSource = options.importSource ?? "frag";
+	const importSource = options.importSource ?? DEFAULT_IMPORT_SOURCE;
 	const filter = options.filter ?? /\.[jt]sx$/;
 
 	return {
