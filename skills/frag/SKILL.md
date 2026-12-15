@@ -5,13 +5,13 @@ description: Author and maintain Bun-only JSX HTML templates, typed Datastar exp
 
 # frag
 
-compiler-only, sync-only, safe-by-default jsx html renderer and datastar compiler for bun.
+fast, typesafe, safe-by-default jsx html compiler and datastar sse toolkit for bun
 
 ## setup requirements
 
 - `tsconfig.json`: `"jsx": "react-jsx"`, `"jsxImportSource": "frag"`.
 - `bunfig.toml`: `preload = ["frag/preload"]` (and `[test] preload = ["frag/preload"]`).
-- `Bun.build`: pass `fragPlugin()` from `frag/plugin`.
+- `Bun.build`: pass `fragPlugin()` from `frag/plugin`, and set `compile: { outfile: "...", autoloadBunfig: false }` for standalone binaries so they do not try to load `frag/preload` from `bunfig.toml` at runtime
 - uncompiled jsx throws at runtime by design.
 
 ## core jsx rules

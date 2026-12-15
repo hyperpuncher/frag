@@ -1,7 +1,7 @@
 {
 	"name": "frag",
 	"version": "0.1.0",
-	"description": "Fast, sync, safe-by-default JSX HTML renderer for Datastar",
+	"description": "Fast, typesafe, safe-by-default JSX HTML compiler and Datastar SSE toolkit for Bun",
 	"keywords": [
 		"bun",
 		"datastar",

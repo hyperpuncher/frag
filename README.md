@@ -5,15 +5,16 @@
 <h1 align="center">frag</h1>
 
 <p align="center">
-	fast, sync-only, safe-by-default jsx html renderer and datastar compiler for bun.
+	fast, typesafe, safe-by-default jsx html compiler and datastar sse toolkit for bun
 </p>
 
 ## features
 
-- **compiler-only & sync-only jsx**: `JSX.Element` is `Html` (no promises, no runtime jsx fallback). compiles static trees, conditionals, `.map()` lists, and typed datastar expressions into flat string concatenation.
-- **safe by default**: all text children and attribute values are escaped with `Bun.escapeHTML` / attribute quoting. use `raw(html)` to opt out explicitly.
-- **typed datastar expressions**: write plain typescript arrow functions in `data-*` attributes with full autocomplete for signals (`$`), rocket signals (`$$`), and actions (`ds.get`, `ds.post`, `ds.peek`, etc.). server variables in scope are captured and serialized automatically.
-- **datastar sse runtime (`frag/sse`)**: zero-dependency helpers for `patchElements`, `removeElements`, `patchSignals`, `executeScript`, `redirect`, `sseStream`, `sseGenerator`, `sseResponse`, `readSignals`, `isDatastarRequest`, and built-in streaming compression (`zstd` > `br` > `gzip`).
+- **typesafe jsx & datastar**: strict typescript types for html5/svg elements, datastar attributes/modifiers, custom `Signals` (`$` / `$$`), `ds.*` actions, and `readSignals` validators
+- **compiler-only & sync-only jsx**: `JSX.Element` is `Html` (no promises, no runtime jsx fallback), compiling static trees, conditionals, `.map()` lists, and typed datastar expressions into flat string concatenation
+- **safe by default**: all text children and attribute values are escaped with `Bun.escapeHTML` / attribute quoting, with `raw(html)` to opt out explicitly
+- **typed datastar expressions**: write plain typescript arrow functions in `data-*` attributes with autocomplete for signals (`$`), rocket signals (`$$`), and actions (`ds.get`, `ds.post`, `ds.peek`, etc.) while server variables in scope are captured automatically
+- **datastar sse runtime (`frag/sse`)**: zero-dependency helpers for `patchElements`, `removeElements`, `patchSignals`, `executeScript`, `redirect`, `sseStream`, `sseGenerator`, `sseResponse`, `readSignals`, `isDatastarRequest`, and streaming compression (`zstd` > `br` > `gzip`)
 
 ## setup
 
@@ -49,6 +50,8 @@ await Bun.build({
 	plugins: [fragPlugin()],
 });
 ```
+
+> when using `compile` (standalone binaries), pass `compile: { outfile: "...", autoloadBunfig: false }` so the binary does not try to load `frag/preload` from `bunfig.toml` at runtime
 
 ## typed signals and events
 
@@ -89,7 +92,7 @@ export function SearchBar(props: { endpoint: string }) {
 }
 ```
 
-use `ds(() => ...)` for reusable standalone datastar expressions, and `$$.foo` inside datastar rocket templates for component-scoped signals (`$$foo`).
+use `ds(() => ...)` for reusable standalone datastar expressions, and `$$.foo` inside datastar rocket templates for component-scoped signals (`$$foo`)
 
 ## sse helpers
 
@@ -125,7 +128,7 @@ export function handleLive(request: Request): Response {
 
 ## benchmarks
 
-> bun 1.4.5 (linux x64), bundled minified output via `Bun.build` (`frag` 0.1.0 vs `@kitajs/html` 5.0.0-next.4 vs `hono/jsx` 4.13.8). all dynamic inputs contain characters requiring html escaping. `RealWorldPage` uses `@kitajs/html`'s own 1,000-component benchmark template materialized to `Buffer`.
+> bun 1.4.5 (linux x64), bundled minified output via `Bun.build` (`frag` 0.1.0 vs `@kitajs/html` 5.0.0-next.4 vs `hono/jsx` 4.13.8), all dynamic inputs require html escaping, and `RealWorldPage` uses `@kitajs/html`'s 1,000-component template materialized to `Buffer`
 
 | workload                                |         frag | @kitajs/html |   hono/jsx |   vs kita |   vs hono |
 | --------------------------------------- | -----------: | -----------: | ---------: | --------: | --------: |
