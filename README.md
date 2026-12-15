@@ -19,8 +19,10 @@
 ## setup
 
 ```sh
-bun i github:hyperpuncher/frag
+bun i frag@npm:@hyperpuncher/frag
 ```
+
+> plain `bun i @hyperpuncher/frag` also works (replace `frag` with `@hyperpuncher/frag` in imports and config, `fragPlugin()` auto-detects the installed name)
 
 `tsconfig.json`:
 

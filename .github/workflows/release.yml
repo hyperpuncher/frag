@@ -14,6 +14,7 @@ jobs:
         needs: [verify]
         runs-on: ubuntu-slim
         permissions:
+            actions: write
             contents: write
         env:
             GH_TOKEN: ${{ github.token }}
@@ -25,3 +26,5 @@ jobs:
             - uses: hyperpuncher/release-notes@v1
               id: notes
             - run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file "${{ steps.notes.outputs.path }}"
+            # npm trusts only npm.yml, so npm.yml must start its own run.
+            - run: gh workflow run npm.yml --ref "$GITHUB_REF_NAME" -f tag="$GITHUB_REF_NAME"
