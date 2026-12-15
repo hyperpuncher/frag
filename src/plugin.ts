@@ -25,6 +25,32 @@ export type FragPluginOptions = {
 	filter?: RegExp;
 };
 
+const IMPORT_ATTR_RE =
+	/((?:import|export)\b[^;]*?)(["'])([^"'\n]+)\2\s+((?:with|assert)\s*\{[^}]*\})/g;
+const IMPORT_SPEC_RE =
+	/((?:import|export)\b[^;]*?)(["'])([^"'\n]+)\2(?![ \t]+(?:with|assert)\b)/g;
+
+/** Restores import attributes (`with { type: "text" }`, etc.) stripped by `Bun.Transpiler`. */
+function restoreImportAttributes(source: string, js: string): string {
+	if (!source.includes("with") && !source.includes("assert")) return js;
+	const attrs = new Map<string, string[]>();
+	for (const [, , , spec, clause] of source.matchAll(IMPORT_ATTR_RE)) {
+		if (!spec || !clause) continue;
+		const list = attrs.get(spec);
+		if (list) list.push(clause);
+		else attrs.set(spec, [clause]);
+	}
+	if (attrs.size === 0) return js;
+
+	return js.replace(
+		IMPORT_SPEC_RE,
+		(full, prefix: string, quote: string, spec: string) => {
+			const clause = attrs.get(spec)?.shift();
+			return clause ? `${prefix}${quote}${spec}${quote} ${clause}` : full;
+		},
+	);
+}
+
 /** Compiles TSX/JSX source into optimized `frag` string-concatenation JS. */
 export function transformFrag(
 	source: string,
@@ -32,7 +58,7 @@ export function transformFrag(
 	importSource = "frag",
 	filePath?: string,
 ): string {
-	const js = TRANSPILERS[loader].transformSync(source);
+	const js = restoreImportAttributes(source, TRANSPILERS[loader].transformSync(source));
 	if (!js.includes(FACTORY + "(") && !js.includes("ds(")) {
 		assertNoStrayAmbientRefs(js, source, importSource, filePath);
 		return js;

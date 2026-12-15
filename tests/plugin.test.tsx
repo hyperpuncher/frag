@@ -59,6 +59,18 @@ describe("frag/plugin compiler", () => {
 		);
 	});
 
+	test("preserves single-line and multiline import attributes stripped by Bun.Transpiler", () => {
+		const out = transformFrag(`
+			import icon from "./icon.svg" with { type: "text" };
+			import {
+				k,
+			} from "./data.json" with { type: "json" };
+			export const View = () => <div data-k={k}>{icon}</div>;
+		`);
+		expect(out).toContain('import icon from "./icon.svg" with { type: "text" };');
+		expect(out).toContain('from "./data.json" with { type: "json" };');
+	});
+
 	test("rejects ambient $ or $$ used outside data-* arrows and ds() at compile time", () => {
 		expect(() =>
 			transformFrag(
