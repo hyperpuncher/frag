@@ -18,6 +18,10 @@
 
 ## setup
 
+```sh
+bun i github:hyperpuncher/frag
+```
+
 `tsconfig.json`:
 
 ```json
