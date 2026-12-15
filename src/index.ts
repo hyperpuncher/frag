@@ -31,6 +31,7 @@ export {
 	ds,
 	type DsHelper,
 	type SignalAttrKey,
+	type SignalPath,
 	type Signals,
 	type SignalsRecord,
 } from "./datastar";

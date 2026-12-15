@@ -21,19 +21,39 @@ export interface CustomEvents {}
 /** Resolves to `Signals` when augmented, or `Record<string, any>` by default. */
 export type SignalsRecord = keyof Signals extends never ? Record<string, any> : Signals;
 
-/** Converts a camelCase signal name (e.g. `_sessionRenameInput`) to Datastar's kebab-case attribute key (`_session-rename-input`). */
+/** Converts a camelCase signal path (e.g. `_sessionRenameInput` or `lessonDraft.title`) to Datastar's kebab-case attribute key (`_session-rename-input` or `lesson-draft.title`). */
 export type CamelToKebab<S extends string> = S extends `${infer H}${infer T}`
-	? H extends "_"
-		? `_${CamelToKebab<T>}`
+	? H extends "_" | "."
+		? `${H}${CamelToKebab<T>}`
 		: H extends Lowercase<H>
 			? `${H}${CamelToKebab<T>}`
 			: `-${Lowercase<H>}${CamelToKebab<T>}`
 	: S;
 
-/** Kebab-case keys of `Signals` when augmented, or `string` by default. */
+/** Dot-separated signal paths of `Signals` (up to 3 levels deep), e.g. `"lessonDraft.title"`. */
+export type SignalPath<
+	T,
+	Prefix extends string = "",
+	Depth extends unknown[] = [],
+> = Depth["length"] extends 3
+	? never
+	: {
+			[K in Extract<keyof T, string>]: NonNullable<T[K]> extends Record<
+				string,
+				unknown
+			>
+				? NonNullable<T[K]> extends
+						readonly unknown[] | Date | RegExp | ((...args: any[]) => any)
+					? `${Prefix}${K}`
+					: | `${Prefix}${K}`
+						| SignalPath<NonNullable<T[K]>, `${Prefix}${K}.`, [...Depth, 1]>
+				: `${Prefix}${K}`;
+		}[Extract<keyof T, string>];
+
+/** Signal keys and nested dot-paths of `Signals` (camelCase and kebab-case), or `string` by default. */
 export type SignalAttrKey = keyof Signals extends never
 	? string
-	: CamelToKebab<Extract<keyof Signals, string>> | (string & {});
+	: SignalPath<Signals> | CamelToKebab<SignalPath<Signals>> | (string & {});
 
 /** Resolves a DOM interface when `lib: ["DOM"]` is enabled, or falls back cleanly. */
 export type DomType<
