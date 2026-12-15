@@ -79,7 +79,9 @@ describe("frag/plugin compiler", () => {
 				"frag",
 				"bad.tsx",
 			),
-		).toThrow("frag: $ can only be used inside a data-* arrow or ds() (bad.tsx)");
+		).toThrow(
+			/frag: \$ can only be used inside a data-\* arrow or ds\(\) \(bad\.tsx:\d+:\d+\)/,
+		);
 
 		expect(() =>
 			transformFrag(

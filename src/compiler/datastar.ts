@@ -1161,7 +1161,18 @@ export function assertNoStrayAmbientRefs(
 	if (!importsFrom(source, importSource, "\\$\\$?|ds")) {
 		return;
 	}
-	const loc = filePath ? ` (${filePath})` : "";
+	const formatLoc = (offset: number): string => {
+		let line = 1;
+		let lastNl = -1;
+		for (let k = 0; k < offset; k++) {
+			if (code.charCodeAt(k) === 10) {
+				line++;
+				lastNl = k;
+			}
+		}
+		const col = offset - lastNl;
+		return filePath ? ` (${filePath}:${line}:${col})` : ` (line ${line}:${col})`;
+	};
 	let i = 0;
 	while (i < code.length) {
 		const skipped = skipNonCode(code, i);
@@ -1179,7 +1190,7 @@ export function assertNoStrayAmbientRefs(
 				isIdentStart(code.charCodeAt(i + 3))
 			) {
 				throw new SyntaxError(
-					`frag: ds.<action> can only be used inside a data-* arrow or ds()${loc}`,
+					`frag: ds.<action> can only be used inside a data-* arrow or ds()${formatLoc(i)}`,
 				);
 			}
 			if (ch === 36) {
@@ -1189,7 +1200,7 @@ export function assertNoStrayAmbientRefs(
 					isIdentStart(code.charCodeAt(i + 3))
 				) {
 					throw new SyntaxError(
-						`frag: $$ can only be used inside a data-* arrow or ds()${loc}`,
+						`frag: $$ can only be used inside a data-* arrow or ds()${formatLoc(i)}`,
 					);
 				}
 				if (
@@ -1198,7 +1209,7 @@ export function assertNoStrayAmbientRefs(
 					isIdentStart(code.charCodeAt(i + 2))
 				) {
 					throw new SyntaxError(
-						`frag: $ can only be used inside a data-* arrow or ds()${loc}`,
+						`frag: $ can only be used inside a data-* arrow or ds()${formatLoc(i)}`,
 					);
 				}
 			}
