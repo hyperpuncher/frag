@@ -55,39 +55,121 @@ export type DatastarFetchEvent = DomType<"Event"> & {
 	readonly detail: DatastarFetchEventDetail;
 };
 
+/**
+ * Options for Datastar backend actions (`ds.get`, `ds.post`, `ds.put`, `ds.patch`, `ds.delete`).
+ *
+ * @see https://data-star.dev/reference/actions#options
+ */
 export type DatastarFetchOptions = {
+	/** Request body format: `"json"` (default, sends filtered signals as JSON) or `"form"` (submits closest/selected `<form>`). */
 	contentType?: "json" | "form";
+	/** Filter which signals are sent with the request (defaults to sending all non-underscore-prefixed signals). */
 	filterSignals?: {
+		/** RegExp matching signal paths to include. */
 		include?: RegExp | string;
+		/** RegExp matching signal paths to exclude. */
 		exclude?: RegExp | string;
 	};
+	/** CSS selector for the form element when `contentType: "form"`. */
 	selector?: string;
+	/** Extra HTTP headers to send with the request. */
 	headers?: Record<string, string>;
+	/** Keep SSE connection open when the page is hidden (default: `false` for GET, `true` for other methods). */
 	openWhenHidden?: boolean;
+	/** Explicit JSON payload object to send instead of all filtered signals. */
 	payload?: Record<string, unknown>;
+	/** Retry strategy on failure: `"auto"` (default), `"error"`, `"always"`, or `"never"`. */
 	retry?: "auto" | "error" | "always" | "never";
+	/** Initial retry interval in milliseconds (default: `1000`). */
 	retryInterval?: number;
+	/** Backoff multiplier applied to `retryInterval` (default: `2`). */
 	retryScaler?: number;
+	/** Maximum wait time between retries in milliseconds (default: `30000`). */
 	retryMaxWaitMs?: number;
+	/** Maximum number of retry attempts (default: `10`). */
 	retryMaxCount?: number;
+	/** Controls cancellation of in-flight requests on the same element: `"auto"` (default), `"cleanup"`, `"disabled"`, or an `AbortController`. */
 	requestCancellation?: "auto" | "cleanup" | "disabled" | AbortController;
 };
 
-/** Typed Datastar `@action(...)` helpers (compiled from `$$.action(...)`). */
+/**
+ * Typed Datastar `@action(...)` helpers (compiled from `ds.action(...)`).
+ *
+ * @see https://data-star.dev/reference/actions
+ */
 export interface DatastarActions {
+	/**
+	 * Sends a `GET` request to the backend and merges any returned SSE / HTML / signal patches.
+	 * Compiles to `@get(url, options)`.
+	 *
+	 * @see https://data-star.dev/reference/actions#get
+	 */
 	get(url: string, options?: DatastarFetchOptions): void;
+	/**
+	 * Sends a `POST` request to the backend and merges any returned SSE / HTML / signal patches.
+	 * Compiles to `@post(url, options)`.
+	 *
+	 * @see https://data-star.dev/reference/actions#post
+	 */
 	post(url: string, options?: DatastarFetchOptions): void;
+	/**
+	 * Sends a `PUT` request to the backend and merges any returned SSE / HTML / signal patches.
+	 * Compiles to `@put(url, options)`.
+	 *
+	 * @see https://data-star.dev/reference/actions#put
+	 */
 	put(url: string, options?: DatastarFetchOptions): void;
+	/**
+	 * Sends a `PATCH` request to the backend and merges any returned SSE / HTML / signal patches.
+	 * Compiles to `@patch(url, options)`.
+	 *
+	 * @see https://data-star.dev/reference/actions#patch
+	 */
 	patch(url: string, options?: DatastarFetchOptions): void;
+	/**
+	 * Sends a `DELETE` request to the backend and merges any returned SSE / HTML / signal patches.
+	 * Compiles to `@delete(url, options)`.
+	 *
+	 * @see https://data-star.dev/reference/actions#delete
+	 */
 	delete(url: string, options?: DatastarFetchOptions): void;
+	/**
+	 * Reads signals inside `fn` without subscribing the enclosing effect/expression to signal updates.
+	 * Compiles to `@peek(() => ...)`.
+	 *
+	 * @see https://data-star.dev/reference/actions#peek
+	 */
 	peek<T>(fn: () => T): T;
+	/**
+	 * Sets the value of all signals matching `filter` (`include` / `exclude` RegExps).
+	 * Compiles to `@setAll(value, filter)`.
+	 *
+	 * @see https://data-star.dev/reference/actions#setall
+	 */
 	setAll(
 		value: unknown,
 		filter?: { include?: RegExp | string; exclude?: RegExp | string },
 	): void;
+	/**
+	 * Toggles the boolean value of all signals matching `filter` (`include` / `exclude` RegExps).
+	 * Compiles to `@toggleAll(filter)`.
+	 *
+	 * @see https://data-star.dev/reference/actions#toggleall
+	 */
 	toggleAll(filter?: { include?: RegExp | string; exclude?: RegExp | string }): void;
-	// Datastar Pro actions
+	/**
+	 * [Pro] Copies `text` (or base64-decoded text when `isBase64` is true) to the clipboard.
+	 * Compiles to `@clipboard(text, isBase64)`.
+	 *
+	 * @see https://data-star.dev/reference/actions#clipboard
+	 */
 	clipboard(text: string, isBase64?: boolean): void;
+	/**
+	 * [Pro] Linearly interpolates `v` from `[oldMin, oldMax]` into `[newMin, newMax]`, with optional clamping and rounding.
+	 * Compiles to `@fit(...)`.
+	 *
+	 * @see https://data-star.dev/reference/actions#fit
+	 */
 	fit(
 		v: number,
 		oldMin: number,
@@ -97,6 +179,12 @@ export interface DatastarActions {
 		shouldClamp?: boolean,
 		shouldRound?: boolean,
 	): number;
+	/**
+	 * [Pro] Formats a value using the browser `Intl` API (`"number"`, `"dateTime"`, `"relativeTime"`, `"list"`, `"pluralRules"`, etc.).
+	 * Compiles to `@intl(type, value, options, locales)`.
+	 *
+	 * @see https://data-star.dev/reference/actions#intl
+	 */
 	intl(
 		type: string,
 		value: unknown,
@@ -128,13 +216,19 @@ export const $$: Record<string, any> = createAmbientGuard<Record<string, any>>("
 
 export type DatastarDuration = `${number}ms` | `${number}s`;
 
+/** Timing modifier value: a duration string (`"250ms"`, `"1s"`) or an object with edge control flags. */
 export type DatastarTimingModifier =
 	| DatastarDuration
 	| {
+			/** Wait duration (e.g. `"250ms"`, `"1s"`). */
 			wait: DatastarDuration;
+			/** Invoke on the leading edge (for `debounce`). */
 			leading?: boolean;
+			/** Skip invoking on the trailing edge (for `debounce`). */
 			notrail?: boolean;
+			/** Skip invoking on the leading edge (for `throttle`). */
 			noleading?: boolean;
+			/** Invoke on the trailing edge (for `throttle`). */
 			trail?: boolean;
 	  };
 
@@ -152,76 +246,149 @@ export type DatastarRun<El = DomType<"HTMLElement">> = string | DatastarElFn<El>
 export type DatastarEventRun<El = DomType<"HTMLElement">, Evt = DomType<"Event">> =
 	string | DatastarEventFn<El, Evt>;
 
-/** Typed modifier + handler object for `data-on:*`. */
+/**
+ * Typed modifier + handler object for `data-on:*`.
+ *
+ * @see https://data-star.dev/reference/attributes#data-on
+ */
 export type DatastarOnConfig<El = DomType<"HTMLElement">, Evt = DomType<"Event">> = {
+	/** Expression string or typed arrow `(evt, el) => ...` to run when the event fires. */
 	run: DatastarEventRun<El, Evt>;
+	/** Call `evt.preventDefault()` before running the expression (`__prevent`). */
 	prevent?: boolean;
+	/** Call `evt.stopPropagation()` before running the expression (`__stop`). */
 	stop?: boolean;
+	/** Run the listener at most once (`__once`). */
 	once?: boolean;
+	/** Register a passive event listener (`__passive`). */
 	passive?: boolean;
+	/** Listen during the capture phase instead of bubbling (`__capture`). */
 	capture?: boolean;
+	/** Attach the listener to `window` instead of the element (`__window`). */
 	window?: boolean;
+	/** Attach the listener to `document` instead of the element (`__document`). */
 	document?: boolean;
+	/** Trigger only when the event occurs outside the element (`__outside`). */
 	outside?: boolean;
+	/** Wrap expression execution in `document.startViewTransition` (`__viewtransition`). */
 	viewtransition?: boolean;
+	/** Debounce the listener (`__debounce.<wait>[.leading][.notrail]`). */
 	debounce?: DatastarTimingModifier;
+	/** Throttle the listener (`__throttle.<wait>[.noleading][.trail]`). */
 	throttle?: DatastarTimingModifier;
+	/** Delay listener execution (`__delay.<wait>`). */
 	delay?: DatastarDuration;
+	/** Event name casing conversion (`__case.<camel|kebab|snake|pascal>`). */
 	case?: "camel" | "kebab" | "snake" | "pascal";
 };
 
-/** Typed modifier + handler object for `data-init`. */
+/**
+ * Typed modifier + handler object for `data-init`.
+ *
+ * @see https://data-star.dev/reference/attributes#data-init
+ */
 export type DatastarInitConfig<El = DomType<"HTMLElement">> = {
+	/** Expression string or typed arrow `(el) => ...` to run once when the element loads. */
 	run: DatastarRun<El>;
+	/** Delay execution after load (`__delay.<wait>`). */
 	delay?: DatastarDuration;
+	/** Wrap execution in `document.startViewTransition` (`__viewtransition`). */
 	viewtransition?: boolean;
 };
 
-/** Typed modifier + handler object for `data-on-interval`. */
+/**
+ * Typed modifier + handler object for `data-on-interval`.
+ *
+ * @see https://data-star.dev/reference/attributes#data-on-interval
+ */
 export type DatastarIntervalConfig<El = DomType<"HTMLElement">> = {
+	/** Expression string or typed arrow `(el) => ...` to run on every interval tick. */
 	run: DatastarRun<El>;
+	/** Interval duration (default `"1s"`), optionally with `leading: true` to fire immediately (`__duration.<wait>[.leading]`). */
 	duration?: DatastarDuration | { wait: DatastarDuration; leading?: boolean };
+	/** Wrap execution in `document.startViewTransition` (`__viewtransition`). */
 	viewtransition?: boolean;
 };
 
-/** Typed modifier + handler object for `data-on-intersect`. */
+/**
+ * Typed modifier + handler object for `data-on-intersect`.
+ *
+ * @see https://data-star.dev/reference/attributes#data-on-intersect
+ */
 export type DatastarIntersectConfig<El = DomType<"HTMLElement">> = {
+	/** Expression string or typed arrow `(el) => ...` to run when intersection changes. */
 	run: DatastarRun<El>;
+	/** Fire only once (`__once`). */
 	once?: boolean;
+	/** Fire when the element exits the viewport instead of entering (`__exit`). */
 	exit?: boolean;
+	/** Fire when at least 50% of the element is visible (`__half`). */
 	half?: boolean;
+	/** Fire when 100% of the element is visible (`__full`). */
 	full?: boolean;
+	/** Custom visibility threshold percentage `0..100` (`__threshold.<n>`). */
 	threshold?: number;
+	/** Delay execution (`__delay.<wait>`). */
 	delay?: DatastarDuration;
+	/** Debounce execution (`__debounce.<wait>`). */
 	debounce?: DatastarTimingModifier;
+	/** Throttle execution (`__throttle.<wait>`). */
 	throttle?: DatastarTimingModifier;
+	/** Wrap execution in `document.startViewTransition` (`__viewtransition`). */
 	viewtransition?: boolean;
 };
 
-/** Typed filter object for `data-on-signal-patch-filter` and `data-json-signals`. */
+/**
+ * Typed filter object for `data-on-signal-patch-filter` and `data-json-signals`.
+ *
+ * @see https://data-star.dev/reference/attributes#data-on-signal-patch-filter
+ */
 export type DatastarSignalPatchFilter = {
+	/** RegExp matching signal paths to include. */
 	include?: RegExp;
+	/** RegExp matching signal paths to exclude. */
 	exclude?: RegExp;
 };
 
-/** Typed modifier + handler object for `data-on-signal-patch`. */
+/**
+ * Typed modifier + handler object for `data-on-signal-patch`.
+ *
+ * @see https://data-star.dev/reference/attributes#data-on-signal-patch
+ */
 export type DatastarSignalPatchConfig<El = DomType<"HTMLElement">> = {
+	/** Expression string or typed arrow `(el) => ...` to run when signals are patched. */
 	run: DatastarRun<El>;
+	/** Delay execution (`__delay.<wait>`). */
 	delay?: DatastarDuration;
+	/** Debounce execution (`__debounce.<wait>`). */
 	debounce?: DatastarTimingModifier;
+	/** Throttle execution (`__throttle.<wait>`). */
 	throttle?: DatastarTimingModifier;
 };
 
-/** Typed modifier + handler object for Pro `data-on-raf`. */
+/**
+ * Typed modifier + handler object for Pro `data-on-raf`.
+ *
+ * @see https://data-star.dev/reference/attributes#data-on-raf
+ */
 export type DatastarRafConfig<El = DomType<"HTMLElement">> = {
+	/** Expression string or typed arrow `(el) => ...` to run on animation frames. */
 	run: DatastarRun<El>;
+	/** Throttle frame callbacks (`__throttle.<wait>`). */
 	throttle?: DatastarTimingModifier;
 };
 
-/** Typed modifier + handler object for Pro `data-on-resize`. */
+/**
+ * Typed modifier + handler object for Pro `data-on-resize`.
+ *
+ * @see https://data-star.dev/reference/attributes#data-on-resize
+ */
 export type DatastarResizeConfig<El = DomType<"HTMLElement">> = {
+	/** Expression string or typed arrow `(el) => ...` to run when the element resizes. */
 	run: DatastarRun<El>;
+	/** Debounce resize callbacks (`__debounce.<wait>`). */
 	debounce?: DatastarTimingModifier;
+	/** Throttle resize callbacks (`__throttle.<wait>`). */
 	throttle?: DatastarTimingModifier;
 };
 
@@ -261,13 +428,23 @@ type DatastarEase =
 	| "outgolden"
 	| "inoutgolden";
 
-/** Typed modifier + handler object for Pro `data-animate:*`. */
+/**
+ * Typed modifier + handler object for Pro `data-animate:*`.
+ *
+ * @see https://data-star.dev/reference/attributes#data-animate
+ */
 export type DatastarAnimateConfig<El = DomType<"HTMLElement">> = {
+	/** Target value expression string or typed arrow `(el) => ...` to animate toward. */
 	run: DatastarRun<El>;
+	/** Animation duration (`__duration.<wait>`). */
 	duration?: DatastarDuration;
+	/** Delay before starting (`__delay.<wait>`). */
 	delay?: DatastarDuration;
+	/** Easing curve (`__ease.<name>`). */
 	ease?: DatastarEase;
+	/** Loop the animation indefinitely (`__loop`). */
 	loop?: boolean;
+	/** Alternate direction on each cycle (`__pingpong`). */
 	pingpong?: boolean;
 };
 

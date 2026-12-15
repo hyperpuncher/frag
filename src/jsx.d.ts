@@ -99,11 +99,23 @@ type DatastarEventMap = {
 type AllDatastarEvents = DatastarEventMap & CustomEvents;
 
 type DatastarEventAttributes<El> = {
+	/**
+	 * Attaches a DOM event listener and runs the expression when the event fires.
+	 * Accepts a raw expression string, a typed arrow `(evt, el) => ...`, or a modifier config object (`{ run, prevent, stop, once, debounce, throttle, delay, window, document, outside, passive, capture, viewtransition }`).
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
 	[K in Extract<keyof AllDatastarEvents, string> as `data-on:${K}`]?: DatastarOnAttr<
 		El,
 		AllDatastarEvents[K]
 	>;
 } & {
+	/**
+	 * Attaches a DOM event listener with inline `__modifier` suffixes (e.g. `__prevent`, `__debounce.150ms`, `__window`).
+	 * Accepts a raw expression string or a typed arrow `(evt, el) => ...`.
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-on
+	 */
 	[
 		K in Extract<keyof AllDatastarEvents, string> as `data-on:${K}__${string}`
 	]?: DatastarEventExpr<El, AllDatastarEvents[K]>;
@@ -118,42 +130,190 @@ interface DatastarAttributes<
 	El = DomType<"HTMLElement">,
 > extends DatastarEventAttributes<El> {
 	// Core Datastar attributes
+	/**
+	 * Sets multiple HTML attributes reactively from an object map (`{ disabled: () => $.busy, title: () => $.label }`).
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-attr
+	 */
 	"data-attr"?: DatastarExpr<El> | DatastarTypedExprMap<El>;
+	/**
+	 * Sets a single HTML attribute reactively to the result of the expression (removes it when `false` / `null` / `undefined`).
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-attr
+	 */
 	[attr: `data-attr:${string}`]: DatastarExpr<El> | boolean | number;
+	/**
+	 * Creates a signal (if missing) and sets up two-way data binding between it and the element's value.
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-bind
+	 */
 	"data-bind"?: SignalAttrKey | boolean | null | undefined;
+	/**
+	 * Two-way binds the element's value to the named signal (`data-bind:my-signal` -> `$mySignal`).
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-bind
+	 */
 	[attr: `data-bind:${SignalAttrKey}`]: string | boolean | null | undefined;
+	/**
+	 * Toggles multiple CSS classes reactively from an object map (`{ active: () => $.open }`).
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-class
+	 */
 	"data-class"?: DatastarExpr<El> | DatastarTypedExprMap<El>;
+	/**
+	 * Toggles a single CSS class reactively when the expression is truthy.
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-class
+	 */
 	[attr: `data-class:${string}`]: DatastarExpr<El> | boolean;
+	/**
+	 * Creates a read-only computed signal whose value updates reactively whenever referenced signals change.
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-computed
+	 */
 	[attr: `data-computed:${SignalAttrKey}`]: DatastarExpr<El>;
+	/**
+	 * Runs an expression on load and re-runs it whenever any referenced signals change.
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-effect
+	 */
 	"data-effect"?: DatastarExpr<El>;
+	/**
+	 * Tells Datastar to ignore this element and all of its descendants during attribute processing.
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-ignore
+	 */
 	"data-ignore"?: boolean | "" | null | undefined;
+	/**
+	 * Tells Datastar to ignore only this element (still processes descendants).
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-ignore
+	 */
 	"data-ignore__self"?: boolean | "" | null | undefined;
+	/**
+	 * Tells Datastar's morph engine to skip patching this element and its children.
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-ignore-morph
+	 */
 	"data-ignore-morph"?: boolean | "" | null | undefined;
+	/**
+	 * Creates a boolean signal that is `true` while a fetch request triggered by this element is in flight.
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-indicator
+	 */
 	"data-indicator"?: SignalAttrKey | boolean | null | undefined;
+	/**
+	 * Sets the named boolean signal to `true` while a fetch request triggered by this element is in flight.
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-indicator
+	 */
 	[attr: `data-indicator:${SignalAttrKey}`]: string | boolean | null | undefined;
+	/**
+	 * Runs an expression once when the element is loaded into the DOM.
+	 * Accepts an expression string, typed arrow `(el) => ...`, or `{ run, delay, viewtransition }`.
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-init
+	 */
 	"data-init"?: DatastarExpr<El> | DatastarInitConfig<El>;
+	/**
+	 * Runs an expression once on load with inline `__delay` / `__viewtransition` modifiers.
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-init
+	 */
 	[attr: `data-init__${string}`]: DatastarExpr<El>;
+	/**
+	 * Sets the element's text content to a reactive JSON representation of signals (useful for debugging).
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-json-signals
+	 */
 	"data-json-signals"?: string | DatastarSignalPatchFilter | boolean | null | undefined;
+	/**
+	 * Reactive JSON representation of signals with modifiers (e.g. `__terse`).
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-json-signals
+	 */
 	[attr: `data-json-signals__${string}`]:
 		string | DatastarSignalPatchFilter | boolean | null | undefined;
-
+	/**
+	 * Runs an expression when the element intersects the viewport.
+	 * Accepts an expression string, typed arrow `(el) => ...`, or `{ run, once, exit, half, full, threshold, delay, debounce, throttle, viewtransition }`.
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-on-intersect
+	 */
 	"data-on-intersect"?: DatastarExpr<El> | DatastarIntersectConfig<El>;
+	/**
+	 * Runs an expression on viewport intersection with inline `__once` / `__half` / `__full` / `__exit` modifiers.
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-on-intersect
+	 */
 	[attr: `data-on-intersect__${string}`]: DatastarExpr<El>;
+	/**
+	 * Runs an expression at a regular interval (default `1s`).
+	 * Accepts an expression string, typed arrow `(el) => ...`, or `{ run, duration, viewtransition }`.
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-on-interval
+	 */
 	"data-on-interval"?: DatastarExpr<El> | DatastarIntervalConfig<El>;
+	/**
+	 * Runs an expression at a regular interval with inline `__duration.<wait>[.leading]` modifiers.
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-on-interval
+	 */
 	[attr: `data-on-interval__${string}`]: DatastarExpr<El>;
+	/**
+	 * Runs an expression whenever one or more signals are patched (pair with `data-on-signal-patch-filter` to scope it).
+	 * Accepts an expression string, typed arrow `(el) => ...`, or `{ run, delay, debounce, throttle }`.
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-on-signal-patch
+	 */
 	"data-on-signal-patch"?: DatastarExpr<El> | DatastarSignalPatchConfig<El>;
+	/**
+	 * Runs an expression on signal patches with inline `__delay` / `__debounce` / `__throttle` modifiers.
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-on-signal-patch
+	 */
 	[attr: `data-on-signal-patch__${string}`]: DatastarExpr<El>;
+	/**
+	 * Filters which signal patches trigger `data-on-signal-patch` on the same element (`{ include?: RegExp, exclude?: RegExp }`).
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-on-signal-patch-filter
+	 */
 	"data-on-signal-patch-filter"?:
 		string | DatastarSignalPatchFilter | false | null | undefined;
+	/**
+	 * Preserves the listed space-separated attribute names (or array of names) when morphing this element.
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-preserve-attr
+	 */
 	"data-preserve-attr"?:
 		| string
 		| readonly (string | false | null | undefined)[]
 		| false
 		| null
 		| undefined;
+	/**
+	 * Creates a signal referencing this DOM element.
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-ref
+	 */
 	"data-ref"?: SignalAttrKey | boolean | null | undefined;
+	/**
+	 * Assigns a reference to this DOM element to the named signal (`data-ref:my-el` -> `$myEl`).
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-ref
+	 */
 	[attr: `data-ref:${SignalAttrKey}`]: string | boolean | null | undefined;
+	/**
+	 * Shows or hides the element (`display: none`) reactively based on whether the expression is truthy.
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-show
+	 */
 	"data-show"?: DatastarExpr<El> | boolean;
+	/**
+	 * Patches (merges) one or more signals into the reactive store (accepts an object literal or expression string).
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-signals
+	 */
 	"data-signals"?:
 		| string
 		| Partial<SignalsRecord>
@@ -161,6 +321,11 @@ interface DatastarAttributes<
 		| false
 		| null
 		| undefined;
+	/**
+	 * Patches signals into the store only if they do not already exist (`__ifmissing`).
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-signals
+	 */
 	"data-signals__ifmissing"?:
 		| string
 		| Partial<SignalsRecord>
@@ -168,38 +333,155 @@ interface DatastarAttributes<
 		| false
 		| null
 		| undefined;
+	/**
+	 * Patches a single signal by name (`data-signals:my-count={0}`, supports `__ifmissing`).
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-signals
+	 */
 	[attr: `data-signals:${SignalAttrKey}`]: DatastarSignalValue;
+	/**
+	 * Sets multiple inline CSS style properties reactively from an object map.
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-style
+	 */
 	"data-style"?: DatastarExpr<El> | DatastarTypedExprMap<El>;
+	/**
+	 * Sets a single inline CSS style property reactively to the result of the expression.
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-style
+	 */
 	[attr: `data-style:${string}`]: DatastarExpr<El>;
+	/**
+	 * Binds the element's `textContent` reactively to the result of the expression.
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-text
+	 */
 	"data-text"?: DatastarExpr<El>;
+	/** CSP nonce forwarded to dynamically executed scripts. */
 	"data-nonce"?: string | false | null | undefined;
 
 	// Datastar Pro attributes
+	/**
+	 * [Pro] Animates CSS properties or signals reactively from an object map.
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-animate
+	 */
 	"data-animate"?: DatastarExpr<El> | DatastarTypedExprMap<El>;
+	/**
+	 * [Pro] Animates a single CSS property or signal with optional `{ run, duration, delay, ease, loop, pingpong }`.
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-animate
+	 */
 	[attr: `data-animate:${string}`]: DatastarExpr<El> | DatastarAnimateConfig<El>;
+	/**
+	 * [Pro] Animates properties with inline `__duration` / `__ease` / `__loop` modifiers.
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-animate
+	 */
 	[attr: `data-animate__${string}`]: DatastarExpr<El> | DatastarTypedExprMap<El>;
+	/**
+	 * [Pro] Sets a form control's custom validation message reactively via `setCustomValidity()`.
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-custom-validity
+	 */
 	"data-custom-validity"?: DatastarExpr<El>;
+	/**
+	 * [Pro] Binds a boolean signal to whether a CSS media query matches (`data-match-media:is-dark="(prefers-color-scheme: dark)"`).
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-match-media
+	 */
 	[attr: `data-match-media:${string}`]: DatastarExpr<El>;
+	/**
+	 * [Pro] Runs an expression on every `requestAnimationFrame` tick (accepts `{ run, throttle }`).
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-on-raf
+	 */
 	"data-on-raf"?: DatastarExpr<El> | DatastarRafConfig<El>;
+	/**
+	 * [Pro] Runs an expression on `requestAnimationFrame` with inline `__throttle` modifiers.
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-on-raf
+	 */
 	[attr: `data-on-raf__${string}`]: DatastarExpr<El>;
+	/**
+	 * [Pro] Runs an expression whenever the element's dimensions change via `ResizeObserver` (accepts `{ run, debounce, throttle }`).
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-on-resize
+	 */
 	"data-on-resize"?: DatastarExpr<El> | DatastarResizeConfig<El>;
+	/**
+	 * [Pro] Runs an expression on element resize with inline `__debounce` / `__throttle` modifiers.
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-on-resize
+	 */
 	[attr: `data-on-resize__${string}`]: DatastarExpr<El>;
+	/**
+	 * [Pro] Persists matching signals in `localStorage` (or `sessionStorage` with `__session`).
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-persist
+	 */
 	"data-persist"?: string | boolean | null | undefined;
+	/**
+	 * [Pro] Persists signals under a custom storage key (`data-persist:my-key`).
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-persist
+	 */
 	[attr: `data-persist:${string}`]: string | boolean | null | undefined;
+	/**
+	 * [Pro] Persists signals with modifiers (e.g. `__session`).
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-persist
+	 */
 	[attr: `data-persist__${string}`]: string | boolean | null | undefined;
+	/**
+	 * [Pro] Syncs matching signals with URL query string parameters.
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-query-string
+	 */
 	"data-query-string"?: string | boolean | null | undefined;
+	/**
+	 * [Pro] Syncs signals with URL query parameters with modifiers (e.g. `__filter`, `__history`).
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-query-string
+	 */
 	[attr: `data-query-string__${string}`]: string | boolean | null | undefined;
+	/**
+	 * [Pro] Replaces the browser URL via `history.replaceState` without reloading the page.
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-replace-url
+	 */
 	"data-replace-url"?: DatastarExpr<El>;
+	/**
+	 * [Pro] Scrolls the element into view when loaded into the DOM.
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-scroll-into-view
+	 */
 	"data-scroll-into-view"?: string | boolean | null | undefined;
+	/**
+	 * [Pro] Scrolls the element into view with modifiers (`__smooth`, `__instant`, `__auto`, `__hstart`, `__hcenter`, `__hend`, `__hnearest`, `__vstart`, `__vcenter`, `__vend`, `__vnearest`, `__focus`).
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-scroll-into-view
+	 */
 	[attr: `data-scroll-into-view__${string}`]: string | boolean | null | undefined;
+	/**
+	 * [Pro] Sets the element's `view-transition-name` CSS property reactively.
+	 *
+	 * @see https://data-star.dev/reference/attributes#data-view-transition
+	 */
 	"data-view-transition"?: DatastarExpr<El>;
 
 	// Datastar Rocket + custom data-* attributes
+	/** [Rocket] Defines a Datastar Rocket custom element template (`data-rocket:my-component`). */
 	[attr: `data-rocket:${string}`]: string | boolean | null | undefined;
+	/** [Rocket] Conditionally renders a template branch when the expression is truthy. */
 	"data-if"?: DatastarExpr<El>;
+	/** [Rocket] Conditional `else-if` branch following `data-if`. */
 	"data-else-if"?: DatastarExpr<El>;
+	/** [Rocket] Fallback `else` branch following `data-if` / `data-else-if`. */
 	"data-else"?: boolean | "" | null | undefined;
+	/** [Rocket] Repeats a template for each item in an iterable expression. */
 	"data-for"?: string | false | null | undefined;
+	/** [Rocket] Scopes child elements inside a Rocket component template. */
 	"data-scope-children"?: boolean | "" | null | undefined;
 	[data: `data-${string}`]:
 		| AttrValue
