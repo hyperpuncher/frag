@@ -33,8 +33,8 @@ export {
 	type SignalAttrKey,
 	type Signals,
 	type SignalsRecord,
-} from "./datastar.ts";
-export { escapeAttr, escapeHtml } from "./escape.ts";
+} from "./datastar";
+export { escapeAttr, escapeHtml } from "./escape";
 export {
 	_attr,
 	_cls,
@@ -56,4 +56,5 @@ export {
 	raw,
 	render,
 	type StyleValue,
-} from "./html.ts";
+} from "./html";
+export type { HtmlAttributes, SvgAttributes } from "./jsx";

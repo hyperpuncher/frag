@@ -15,8 +15,8 @@ import type {
 	DomType,
 	SignalAttrKey,
 	SignalsRecord,
-} from "./datastar.ts";
-import type { Child, ClassValue, Html, StyleValue } from "./html.ts";
+} from "./datastar";
+import type { Child, ClassValue, Html, StyleValue } from "./html";
 
 type Booleanish = boolean | "true" | "false";
 type Numberish = number | string;
@@ -809,7 +809,7 @@ interface DatastarAttributes<
 		| Record<string, unknown>;
 }
 
-interface HtmlAttributes<El = DomType<"HTMLElement">>
+export interface HtmlAttributes<El = DomType<"HTMLElement">>
 	extends AriaAttributes, DatastarAttributes<El> {
 	children?: Child;
 	accesskey?: string;
@@ -1092,7 +1092,7 @@ interface TimeAttributes extends HtmlAttributes<DomType<"HTMLTimeElement">> {
 	datetime?: string;
 }
 
-interface SvgAttributes extends HtmlAttributes<DomType<"SVGElement">> {
+export interface SvgAttributes extends HtmlAttributes<DomType<"SVGElement">> {
 	xmlns?: string;
 	viewBox?: string;
 	width?: Numberish;
@@ -1333,8 +1333,13 @@ export namespace JSX {
 		svg: SvgAttributes;
 		g: SvgAttributes;
 		defs: SvgAttributes;
+		desc: SvgAttributes;
 		symbol: SvgAttributes;
 		use: SvgAttributes;
+		image: SvgAttributes;
+		marker: SvgAttributes;
+		metadata: SvgAttributes;
+		pattern: SvgAttributes;
 		path: SvgAttributes;
 		circle: SvgAttributes;
 		ellipse: SvgAttributes;
@@ -1343,13 +1348,47 @@ export namespace JSX {
 		polyline: SvgAttributes;
 		polygon: SvgAttributes;
 		text: SvgAttributes;
+		textPath: SvgAttributes;
 		tspan: SvgAttributes;
 		clipPath: SvgAttributes;
 		mask: SvgAttributes;
+		filter: SvgAttributes;
+		feBlend: SvgAttributes;
+		feColorMatrix: SvgAttributes;
+		feComponentTransfer: SvgAttributes;
+		feComposite: SvgAttributes;
+		feConvolveMatrix: SvgAttributes;
+		feDiffuseLighting: SvgAttributes;
+		feDisplacementMap: SvgAttributes;
+		feDistantLight: SvgAttributes;
+		feDropShadow: SvgAttributes;
+		feFlood: SvgAttributes;
+		feFuncA: SvgAttributes;
+		feFuncB: SvgAttributes;
+		feFuncG: SvgAttributes;
+		feFuncR: SvgAttributes;
+		feGaussianBlur: SvgAttributes;
+		feImage: SvgAttributes;
+		feMerge: SvgAttributes;
+		feMergeNode: SvgAttributes;
+		feMorphology: SvgAttributes;
+		feOffset: SvgAttributes;
+		fePointLight: SvgAttributes;
+		feSpecularLighting: SvgAttributes;
+		feSpotLight: SvgAttributes;
+		feTile: SvgAttributes;
+		feTurbulence: SvgAttributes;
 		linearGradient: SvgAttributes;
 		radialGradient: SvgAttributes;
 		stop: SvgAttributes;
 		foreignObject: SvgAttributes;
+		switch: SvgAttributes;
+		view: SvgAttributes;
+		animate: SvgAttributes;
+		animateMotion: SvgAttributes;
+		animateTransform: SvgAttributes;
+		mpath: SvgAttributes;
+		set: SvgAttributes;
 
 		// Custom elements (must contain a hyphen per HTML spec)
 		[customElement: `${string}-${string}`]: HtmlAttributes;
