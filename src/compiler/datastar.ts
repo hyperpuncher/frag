@@ -45,9 +45,43 @@ import {
 
 type ParsedDatastarArrow = {
 	body: string;
+	isBlock: boolean;
 	paramNames: string[];
 	renames: Map<string, string> | null;
 };
+
+type BlockWrapMode = "none" | "return-iife" | "iife";
+
+/**
+ * Datastar attributes whose plugin sets `returnsValue: true`.
+ * Datastar's `genRx` splits these on `;` and wraps the last segment in `return (...)`,
+ * unless the expression starts with `return `. Block-bodied arrows on these attributes
+ * compile to `return (() => { ... })()` so statements like `if (...) { ...; }` parse cleanly.
+ */
+const RETURNS_VALUE_ATTRS = new Set([
+	"data-on-signal-patch",
+	"data-text",
+	"data-show",
+	"data-attr",
+	"data-class",
+	"data-style",
+	"data-computed",
+	"data-signals",
+	"data-animate",
+	"data-custom-validity",
+	"data-replace-url",
+	"data-view-transition",
+	"data-persist",
+	"data-query-string",
+	"data-if",
+	"data-else-if",
+]);
+
+function isReturnsValueAttr(key: string): boolean {
+	const noMod = key.split("__", 1)[0]!;
+	const base = noMod.split(":", 1)[0]!;
+	return RETURNS_VALUE_ATTRS.has(base);
+}
 
 const FRAG_AMBIENT_EXPORTS = new Set([
 	"$",
@@ -568,12 +602,15 @@ export function parseDatastarArrow(
 
 	const rawBody = trimmed.slice(i).trim();
 	let body: string;
+	let isBlock = false;
 	if (
 		rawBody.charCodeAt(0) === 123 &&
 		rawBody.charCodeAt(rawBody.length - 1) === 125 &&
 		findMatchingBrace(rawBody, 0) === rawBody.length
 	) {
+		// Object literal return `() => ({ a: 1 })` is parenthesized; bare `{ ... }` is a block body.
 		body = rawBody.slice(1, -1).trim();
+		isBlock = true;
 	} else {
 		body = stripOuterParens(rawBody);
 	}
@@ -589,7 +626,7 @@ export function parseDatastarArrow(
 		}
 	}
 
-	return { body, paramNames, renames };
+	return { body, isBlock, paramNames, renames };
 }
 
 export function compileDatastarBodyInto(
@@ -599,8 +636,12 @@ export function compileDatastarBodyInto(
 	serverScope: ReadonlySet<string>,
 	escapeQuotesForAttr: boolean,
 	transform: ExprTransformer,
+	wrapBlock: BlockWrapMode = "none",
 ): void {
-	const { body, paramNames, renames } = arrow;
+	const { body, isBlock, paramNames, renames } = arrow;
+	if (isBlock && wrapBlock !== "none") {
+		pushStatic(parts, wrapBlock === "return-iife" ? "return (() => { " : "(() => { ");
+	}
 	const browserLocals = collectArrowLocals(body, paramNames);
 	let effectiveServer: Set<string> | null = null;
 	for (const name of serverScope) {
@@ -779,6 +820,9 @@ export function compileDatastarBodyInto(
 	}
 
 	flush();
+	if (isBlock && wrapBlock !== "none") {
+		pushStatic(parts, " })()");
+	}
 }
 
 export function compileDatastarAttrInto(
@@ -791,10 +835,19 @@ export function compileDatastarAttrInto(
 ): boolean {
 	const key = normalizeDataAttr(rawKey);
 	const isEvent = key.startsWith("data-on:");
+	const blockWrap: BlockWrapMode = isReturnsValueAttr(key) ? "return-iife" : "none";
 	const arrow = parseDatastarArrow(valueExpr, isEvent);
 	if (arrow !== null) {
 		pushStatic(parts, " " + key + '="');
-		compileDatastarBodyInto(arrow, parts, used, serverScope, true, transform);
+		compileDatastarBodyInto(
+			arrow,
+			parts,
+			used,
+			serverScope,
+			true,
+			transform,
+			blockWrap,
+		);
 		pushStatic(parts, '"');
 		return true;
 	}
@@ -848,6 +901,7 @@ export function compileDatastarAttrInto(
 						serverScope,
 						true,
 						transform,
+						blockWrap,
 					);
 					pushStatic(parts, '"');
 					return true;
@@ -867,6 +921,7 @@ export function compileDatastarAttrInto(
 							used,
 							serverScope,
 							transform,
+							blockWrap,
 						)
 					: runExpr;
 				used.add("_attr as __fa");
@@ -915,6 +970,7 @@ export function compileDatastarAttrInto(
 						serverScope,
 						true,
 						transform,
+						"iife",
 					);
 				} else if (entryLit?.ok) {
 					pushStatic(innerParts, escapeAttr(String(entryLit.value)));
@@ -942,6 +998,7 @@ export function compileDatastarAttrInto(
 			used,
 			serverScope,
 			transform,
+			blockWrap,
 		);
 		if (rewritten !== valueExpr) {
 			used.add("_attr as __fa");
@@ -996,6 +1053,7 @@ function rewriteNestedDatastarArrows(
 	used: UsedHelpers,
 	serverScope: ReadonlySet<string>,
 	transform: ExprTransformer,
+	wrapBlock: BlockWrapMode = "none",
 ): string {
 	let out = "";
 	let last = 0;
@@ -1022,6 +1080,7 @@ function rewriteNestedDatastarArrows(
 							serverScope,
 							false,
 							transform,
+							wrapBlock,
 						);
 						out += expr.slice(last, i) + "(" + emitParts(innerParts) + ")";
 						i = parsed.end;
@@ -1060,6 +1119,7 @@ function rewriteNestedDatastarArrows(
 							serverScope,
 							false,
 							transform,
+							wrapBlock,
 						);
 						out += expr.slice(last, i) + "(" + emitParts(innerParts) + ")";
 						i = bodyEnd;
@@ -1102,6 +1162,9 @@ export function rewriteDatastarPropsInExpr(
 					const valEnd = findArrowExprEnd(expr, j);
 					const valExpr = expr.slice(j, valEnd).trim();
 					const isEvent = key.startsWith("data-on:");
+					const blockWrap: BlockWrapMode = isReturnsValueAttr(key)
+						? "return-iife"
+						: "none";
 					const arrow = parseDatastarArrow(valExpr, isEvent);
 					if (arrow !== null) {
 						const innerParts: Part[] = [];
@@ -1112,6 +1175,7 @@ export function rewriteDatastarPropsInExpr(
 							serverScope,
 							false,
 							transform,
+							blockWrap,
 						);
 						out += expr.slice(last, j) + "(" + emitParts(innerParts) + ")";
 						i = valEnd;
@@ -1125,6 +1189,7 @@ export function rewriteDatastarPropsInExpr(
 							used,
 							serverScope,
 							transform,
+							blockWrap,
 						);
 						if (rewritten !== valExpr) {
 							out += expr.slice(last, j) + rewritten;

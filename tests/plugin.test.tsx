@@ -286,4 +286,42 @@ line2\`;
 			"<section data-on:click=\"$who = 'ada' ?? 'anon'\"><ul><li id=\"a\" data-on:click=\"@post('/open', { payload: { id: 'a' } })\"><strong>a</strong><span class=\"badge\">new</span></li><li id=\"b\" data-on:click=\"@post('/open', { payload: { id: 'b' } })\"><span>b</span></li></ul></section>",
 		);
 	});
+
+	test("wraps block-bodied arrows in return (() => { ... })() on Datastar returnsValue attributes", async () => {
+		const { mod } = await compileAndLoad(`
+			import { $, ds, render } from "frag";
+
+			export function Menu(url: string) {
+				return render(
+					<div
+						data-on-signal-patch={() => {
+							if (document.getElementById("pop")?.matches(":popover-open")) {
+								ds.get(url);
+							}
+						}}
+						data-text={() => {
+							const n = $.count;
+							return n > 0 ? String(n) : "empty";
+						}}
+						data-show={() => $.open}
+						data-on:click={() => {
+							if ($.open) {
+								ds.post(url);
+							}
+						}}
+					/>,
+				);
+			}
+		`);
+		const html = mod.Menu("/models/list");
+		expect(html).toContain(
+			`data-on-signal-patch="return (() => { if (document.getElementById('pop')?.matches(':popover-open')) { @get('/models/list'); } })()"`,
+		);
+		expect(html).toContain(
+			`data-text="return (() => { const n = $count; return n > 0 ? String(n) : 'empty'; })()"`,
+		);
+		// Expression-bodied returnsValue and returnsValue: false attributes stay flat
+		expect(html).toContain('data-show="$open"');
+		expect(html).toContain(`data-on:click="if ($open) { @post('/models/list'); }"`);
+	});
 });
