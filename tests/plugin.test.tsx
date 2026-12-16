@@ -287,41 +287,97 @@ line2\`;
 		);
 	});
 
-	test("wraps block-bodied arrows in return (() => { ... })() on Datastar returnsValue attributes", async () => {
+	test("bypasses Datastar statement splitting for block bodies and nested semicolons on returnsValue attributes", async () => {
 		const { mod } = await compileAndLoad(`
 			import { $, ds, render } from "frag";
 
-			export function Menu(url: string) {
+			export function View(url: string) {
 				return render(
-					<div
-						data-on-signal-patch={() => {
-							if (document.getElementById("pop")?.matches(":popover-open")) {
-								ds.get(url);
+					<div>
+						<div
+							data-on-signal-patch={() => {
+								if (document.getElementById("pop")?.matches(":popover-open")) {
+									ds.get(url);
+								}
+							}}
+							data-text={() => {
+								const n = $.count;
+								return n > 0 ? String(n) : "empty";
+							}}
+							data-show={() => $.open}
+							data-on:click={() => {
+								if ($.open) {
+									ds.post(url);
+								}
+							}}
+						/>
+						<input
+							data-on-signal-patch={(el) =>
+								queueMicrotask(() => {
+									const root = el.closest(".command");
+									if (root) window.refresh(root);
+								})
 							}
-						}}
-						data-text={() => {
-							const n = $.count;
-							return n > 0 ? String(n) : "empty";
-						}}
-						data-show={() => $.open}
-						data-on:click={() => {
-							if ($.open) {
-								ds.post(url);
-							}
-						}}
-					/>,
+							data-text={() => "a;b"}
+							data-class={{
+								active: () => {
+									const n = $.count;
+									return n > 0;
+								},
+							}}
+						/>
+					</div>,
 				);
 			}
 		`);
-		const html = mod.Menu("/models/list");
+		const html = mod.View("/models/list");
 		expect(html).toContain(
 			`data-on-signal-patch="return (() => { if (document.getElementById('pop')?.matches(':popover-open')) { @get('/models/list'); } })()"`,
 		);
 		expect(html).toContain(
 			`data-text="return (() => { const n = $count; return n > 0 ? String(n) : 'empty'; })()"`,
 		);
-		// Expression-bodied returnsValue and returnsValue: false attributes stay flat
+		expect(html).toContain(
+			`data-on-signal-patch="return queueMicrotask(() => { const root = el.closest('.command'); if (root) window.refresh(root); })"`,
+		);
+		expect(html).toContain(
+			`data-class="return {'active':(() => { const n = $count; return n > 0; })()}"`,
+		);
+		// Flat expressions, string semicolons, and returnsValue: false attributes stay unwrapped
 		expect(html).toContain('data-show="$open"');
+		expect(html).toContain(`data-text="'a;b'"`);
 		expect(html).toContain(`data-on:click="if ($open) { @post('/models/list'); }"`);
+	});
+
+	test("captures server Bun.hash calls with inline callbacks and rejects browser-tainted Bun refs", async () => {
+		const { mod } = await compileAndLoad(`
+			import { render } from "frag";
+
+			export function Picker(query: string, items: { path: string }[]) {
+				return render(
+					<div
+						data-effect={(el) => {
+							Bun.hash(JSON.stringify([query, ...items.map((item) => item.path)]));
+							queueMicrotask(() => window.refresh(el));
+						}}
+					/>,
+				);
+			}
+		`);
+		const items = [{ path: "/a" }, { path: "/b" }];
+		const expectedHash = Bun.hash(JSON.stringify(["q", "/a", "/b"]));
+		const html = mod.Picker("q", items);
+		expect(html).toBe(
+			`<div data-effect="${expectedHash}n; queueMicrotask(() => window.refresh(el));"></div>`,
+		);
+
+		await expect(
+			compileAndLoad(`
+				import { render } from "frag";
+				export function Bad() {
+					return render(<div data-effect={(el) => Bun.hash(el.id)} />);
+				}
+			`),
+		).rejects.toThrow(/cannot serialize server global "Bun"/);
 	});
 });

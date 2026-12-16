@@ -485,10 +485,29 @@ function exprHasIdent(
 	return false;
 }
 
+function hasCodeSemicolon(expr: string): boolean {
+	if (!expr.includes(";")) return false;
+	let i = 0;
+	while (i < expr.length) {
+		const skipped = skipNonCode(expr, i);
+		if (skipped !== -1) {
+			i = skipped;
+			continue;
+		}
+		if (expr.charCodeAt(i) === 59) return true;
+		i++;
+	}
+	return false;
+}
+
 function exprUsesBrowser(expr: string, browserLocals: ReadonlySet<string>): boolean {
+	let innerLocals: Set<string> | undefined;
 	return exprHasIdent(
 		expr,
-		(id) => BROWSER_GLOBALS.has(id) || browserLocals.has(id),
+		(id) =>
+			BROWSER_GLOBALS.has(id) ||
+			(browserLocals.has(id) &&
+				!(innerLocals ??= collectArrowLocals(expr, [])).has(id)),
 		true,
 	);
 }
@@ -641,6 +660,8 @@ export function compileDatastarBodyInto(
 	const { body, isBlock, paramNames, renames } = arrow;
 	if (isBlock && wrapBlock !== "none") {
 		pushStatic(parts, wrapBlock === "return-iife" ? "return (() => { " : "(() => { ");
+	} else if (!isBlock && wrapBlock === "return-iife" && hasCodeSemicolon(body)) {
+		pushStatic(parts, "return ");
 	}
 	const browserLocals = collectArrowLocals(body, paramNames);
 	let effectiveServer: Set<string> | null = null;
@@ -791,6 +812,21 @@ export function compileDatastarBodyInto(
 
 			if (!isObjKey && effectiveServer?.has(ident)) {
 				const chainEnd = scanServerChainEnd(body, end, browserLocals);
+				if (DEFAULT_SERVER_SCOPE.has(ident)) {
+					const after = skipWs(body, chainEnd);
+					const nextCh = body.charCodeAt(after);
+					if (
+						chainEnd === end ||
+						nextCh === 46 ||
+						nextCh === 40 ||
+						nextCh === 91 ||
+						(nextCh === 63 && body.charCodeAt(after + 1) === 46)
+					) {
+						throw new Error(
+							`frag: cannot serialize server global "${ident}" into a Datastar expression. Call "${ident}" with server-only arguments or hoist the result to a local const.`,
+						);
+					}
+				}
 				const captured = body.slice(i, chainEnd);
 				// Preserve shorthand object property: `{ id }` -> `{ id: __dv(id) }`
 				if (chainEnd === end) {
@@ -939,6 +975,7 @@ export function compileDatastarAttrInto(
 		if (entries && entries.length > 0) {
 			const innerParts: Part[] = [];
 			let first = true;
+			let needsReturn = false;
 
 			for (const entry of entries) {
 				const entryArrow = parseDatastarArrow(entry.value, false);
@@ -963,6 +1000,9 @@ export function compileDatastarAttrInto(
 				pushStatic(innerParts, "'" + safeKey + "':");
 
 				if (entryArrow !== null) {
+					if (entryArrow.isBlock || hasCodeSemicolon(entryArrow.body)) {
+						needsReturn = true;
+					}
 					compileDatastarBodyInto(
 						entryArrow,
 						innerParts,
@@ -977,7 +1017,7 @@ export function compileDatastarAttrInto(
 				}
 			}
 
-			pushStatic(parts, " " + key + '="{');
+			pushStatic(parts, " " + key + (needsReturn ? '="return {' : '="{'));
 			for (const p of innerParts) {
 				if (p.kind === "static") {
 					pushStatic(parts, p.value);
