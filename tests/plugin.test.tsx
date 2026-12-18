@@ -380,4 +380,33 @@ line2\`;
 			`),
 		).rejects.toThrow(/cannot serialize server global "Bun"/);
 	});
+
+	test("captures hoisted functions and module-level helpers declared below JSX", async () => {
+		const { mod } = await compileAndLoad(`
+			import { $, render } from "frag";
+
+			export function Option(provider: { id: string; name: string }) {
+				return render(
+					<button
+						data-show={() =>
+							searchHaystack(provider).includes($._query.trim().toLowerCase())
+						}
+						data-on:click={() => {
+							$._picked = DEFAULT_TAG;
+						}}
+					>
+						{provider.name}
+					</button>,
+				);
+			}
+
+			const DEFAULT_TAG = "selected";
+			function searchHaystack(provider: { id: string; name: string }) {
+				return (provider.name + " " + provider.id).toLowerCase();
+			}
+		`);
+		expect(mod.Option({ id: "openai", name: "OpenAI" })).toBe(
+			`<button data-show="'openai openai'.includes($_query.trim().toLowerCase())" data-on:click="$_picked = 'selected';">OpenAI</button>`,
+		);
+	});
 });

@@ -6,10 +6,10 @@ import {
 import { escapeAttr, escapeHtml } from "../escape";
 import { _attr, isVoidElement } from "../html";
 import {
+	collectModuleScope,
 	collectScopeAt,
 	compileDatastarAttrInto,
 	compileDatastarBodyInto,
-	DEFAULT_SERVER_SCOPE,
 	extractPatternNames,
 	parseDatastarArrow,
 	rewriteDatastarPropsInExpr,
@@ -619,7 +619,7 @@ function transformTemplate(
 export function transformExpr(
 	code: string,
 	used: UsedHelpers,
-	baseScope: ReadonlySet<string> = DEFAULT_SERVER_SCOPE,
+	baseScope?: ReadonlySet<string>,
 	hasFragRender = false,
 ): string {
 	const hasFactory = code.includes(FACTORY + "(");
@@ -628,6 +628,7 @@ export function transformExpr(
 	if (!hasFactory && !hasDs) {
 		return code;
 	}
+	const rootScope = baseScope ?? collectModuleScope(code);
 
 	let out = "";
 	let last = 0;
@@ -640,7 +641,7 @@ export function transformExpr(
 				code,
 				i,
 				used,
-				collectScopeAt(code, i, baseScope),
+				collectScopeAt(code, i, rootScope),
 			);
 			out += code.slice(last, i) + tpl.out;
 			i = tpl.end;
@@ -664,7 +665,7 @@ export function transformExpr(
 			if (parsed && parsed.args.length === 1) {
 				const innerArgs = matchFactoryCall(stripOuterParens(parsed.args[0]!));
 				if (innerArgs) {
-					const scope = collectScopeAt(code, i, baseScope);
+					const scope = collectScopeAt(code, i, rootScope);
 					const rParts: Part[] = [];
 					if (compileElementInto(innerArgs, rParts, used, scope)) {
 						out += code.slice(last, i) + "(" + emitParts(rParts) + ")";
@@ -684,7 +685,7 @@ export function transformExpr(
 		) {
 			const parsed = parseCallArgs(code, i + FACTORY.length);
 			if (parsed) {
-				const scope = collectScopeAt(code, i, baseScope);
+				const scope = collectScopeAt(code, i, rootScope);
 				out += code.slice(last, i) + compileFactoryCall(parsed.args, used, scope);
 				i = parsed.end;
 				last = i;
@@ -704,7 +705,7 @@ export function transformExpr(
 			if (parsed && parsed.args.length === 1) {
 				const arrow = parseDatastarArrow(parsed.args[0]!, true);
 				if (arrow !== null) {
-					const scope = collectScopeAt(code, i, baseScope);
+					const scope = collectScopeAt(code, i, rootScope);
 					const dsParts: Part[] = [];
 					compileDatastarBodyInto(
 						arrow,

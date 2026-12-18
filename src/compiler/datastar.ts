@@ -108,7 +108,7 @@ const BROWSER_GLOBALS = new Set([
 	"console",
 ]);
 
-export const DEFAULT_SERVER_SCOPE: ReadonlySet<string> = new Set(["Bun"]);
+const DEFAULT_SERVER_SCOPE: ReadonlySet<string> = new Set(["Bun"]);
 
 /** Extracts bound variable names from a JS destructuring/parameter pattern. */
 export function extractPatternNames(pattern: string, out: string[]): void {
@@ -149,6 +149,137 @@ export function extractPatternNames(pattern: string, out: string[]): void {
 			}
 		}
 	}
+}
+
+const IMPORT_FROM_RE = /\bfrom\s*["']/g;
+
+function readBindingDecl(code: string, start: number, out: string[]): number {
+	if (start >= code.length) return start;
+	const ch = code.charCodeAt(start);
+	if (ch === 123 || ch === 91) {
+		const patEnd =
+			ch === 123
+				? findMatchingBrace(code, start)
+				: (parseCallArgs(code, start)?.end ?? start + 1);
+		extractPatternNames(code.slice(start, patEnd), out);
+		return patEnd;
+	}
+	if (isIdentStart(ch)) {
+		const id = readIdent(code, start);
+		out.push(id.ident);
+		return id.end;
+	}
+	return start;
+}
+
+/**
+ * Collects top-level bindings across an entire transpiled JS module
+ * (`import`, `function`, `class`, `const`/`let`/`var`), skipping nested blocks.
+ * Captures hoisted functions and bottom-of-file helpers referenced by earlier components.
+ */
+export function collectModuleScope(
+	code: string,
+	baseScope: ReadonlySet<string> = DEFAULT_SERVER_SCOPE,
+): Set<string> {
+	const names = new Set<string>(baseScope);
+	const addName = (n: string) => {
+		if (n && !FRAG_AMBIENT_EXPORTS.has(n)) names.add(n);
+	};
+	let i = 0;
+
+	while (i < code.length) {
+		const skipped = skipNonCode(code, i);
+		if (skipped !== -1) {
+			i = skipped;
+			continue;
+		}
+		const ch = code.charCodeAt(i);
+		if (ch === 123) {
+			i = findMatchingBrace(code, i);
+			continue;
+		}
+		if (ch === 40 || ch === 91) {
+			i = parseCallArgs(code, i)?.end ?? i + 1;
+			continue;
+		}
+
+		if (
+			isIdentStart(ch) &&
+			(i === 0 ||
+				(!isIdentPart(code.charCodeAt(i - 1)) && code.charCodeAt(i - 1) !== 46))
+		) {
+			const { ident, end } = readIdent(code, i);
+			const after = skipWs(code, end);
+
+			if (ident === "import") {
+				const c = code.charCodeAt(after);
+				if (c !== 40 && c !== 34 && c !== 39) {
+					IMPORT_FROM_RE.lastIndex = after;
+					const fromMatch = IMPORT_FROM_RE.exec(code);
+					if (fromMatch) {
+						const clause = code.slice(after, fromMatch.index).trim();
+						const braceStart = clause.indexOf("{");
+						const braceEnd = clause.lastIndexOf("}");
+						if (braceStart !== -1 && braceEnd > braceStart) {
+							for (const spec of clause
+								.slice(braceStart + 1, braceEnd)
+								.split(",")) {
+								const s = spec.trim();
+								if (!s) continue;
+								const asParts = s.split(/\s+as\s+/);
+								const local = (asParts[1] ?? asParts[0]!).trim();
+								if (isSimpleIdent(local)) addName(local);
+							}
+						}
+						const prefix = (
+							braceStart !== -1 ? clause.slice(0, braceStart) : clause
+						)
+							.replace(/,\s*$/, "")
+							.trim();
+						if (prefix.startsWith("*")) {
+							const ns = prefix.replace(/^\*\s+as\s+/, "").trim();
+							if (isSimpleIdent(ns)) addName(ns);
+						} else if (isSimpleIdent(prefix)) {
+							addName(prefix);
+						}
+						i = fromMatch.index + 4;
+						continue;
+					}
+				}
+			} else if (ident === "function") {
+				let j = after;
+				if (code.charCodeAt(j) === 42) j = skipWs(code, j + 1);
+				if (j < code.length && isIdentStart(code.charCodeAt(j))) {
+					const fn = readIdent(code, j);
+					addName(fn.ident);
+					i = fn.end;
+					continue;
+				}
+			} else if (ident === "class") {
+				if (after < code.length && isIdentStart(code.charCodeAt(after))) {
+					const cls = readIdent(code, after);
+					addName(cls.ident);
+					i = cls.end;
+					continue;
+				}
+			} else if (ident === "const" || ident === "let" || ident === "var") {
+				const bound: string[] = [];
+				const next = readBindingDecl(code, after, bound);
+				if (next !== after) {
+					for (const n of bound) addName(n);
+					i = next;
+					continue;
+				}
+			}
+
+			i = end;
+			continue;
+		}
+
+		i++;
+	}
+
+	return names;
 }
 
 export function collectScopeAt(
@@ -247,52 +378,6 @@ export function collectScopeAt(
 				continue;
 			}
 
-			// `import ... from "..."`
-			if (ident === "import" && frames.length === 1) {
-				let j = afterIdent;
-				// Stop at `from` or `;` or newline
-				if (
-					code.charCodeAt(j) !== 40 &&
-					code.charCodeAt(j) !== 34 &&
-					code.charCodeAt(j) !== 39
-				) {
-					const fromIdx = code.indexOf("from", j);
-					if (fromIdx !== -1 && fromIdx < targetOffset) {
-						const clause = code.slice(j, fromIdx).trim();
-						const imported: string[] = [];
-						// Named imports `{ a, b as c }`
-						const braceStart = clause.indexOf("{");
-						const braceEnd = clause.lastIndexOf("}");
-						if (braceStart !== -1 && braceEnd > braceStart) {
-							for (const spec of clause
-								.slice(braceStart + 1, braceEnd)
-								.split(",")) {
-								const s = spec.trim();
-								if (!s) continue;
-								const asParts = s.split(/\s+as\s+/);
-								const local = (asParts[1] ?? asParts[0]!).trim();
-								if (isSimpleIdent(local)) imported.push(local);
-							}
-						}
-						// Default or namespace import before `{` or standalone
-						const prefix = (
-							braceStart !== -1 ? clause.slice(0, braceStart) : clause
-						)
-							.replace(/,\s*$/, "")
-							.trim();
-						if (prefix.startsWith("*")) {
-							const ns = prefix.replace(/^\*\s+as\s+/, "").trim();
-							if (isSimpleIdent(ns)) imported.push(ns);
-						} else if (isSimpleIdent(prefix)) {
-							imported.push(prefix);
-						}
-						addToTop(imported);
-						i = fromIdx + 4;
-						continue;
-					}
-				}
-			}
-
 			// `function name(params) { ... }`
 			if (ident === "function") {
 				let j = afterIdent;
@@ -330,26 +415,12 @@ export function collectScopeAt(
 
 			// `const` / `let` / `var` declarations
 			if (ident === "const" || ident === "let" || ident === "var") {
-				let j = afterIdent;
 				const names: string[] = [];
-				if (j < code.length) {
-					const c = code.charCodeAt(j);
-					if (c === 123 || c === 91) {
-						const patEnd =
-							c === 123
-								? findMatchingBrace(code, j)
-								: (parseCallArgs(code, j)?.end ?? j + 1);
-						extractPatternNames(code.slice(j, patEnd), names);
-						addToTop(names);
-						i = patEnd;
-						continue;
-					}
-					if (isIdentStart(c)) {
-						const id = readIdent(code, j);
-						addToTop([id.ident]);
-						i = id.end;
-						continue;
-					}
+				const next = readBindingDecl(code, afterIdent, names);
+				if (next !== afterIdent) {
+					addToTop(names);
+					i = next;
+					continue;
 				}
 			}
 
@@ -401,18 +472,9 @@ function collectArrowLocals(body: string, paramNames: readonly string[]): Set<st
 			if (body.startsWith("=>", after)) {
 				locals.add(ident);
 			} else if (ident === "const" || ident === "let" || ident === "var") {
-				const c = body.charCodeAt(after);
 				const names: string[] = [];
-				if (c === 123 || c === 91) {
-					const patEnd =
-						c === 123
-							? findMatchingBrace(body, after)
-							: (parseCallArgs(body, after)?.end ?? after + 1);
-					extractPatternNames(body.slice(after, patEnd), names);
-					for (const n of names) locals.add(n);
-				} else if (after < body.length && isIdentStart(c)) {
-					locals.add(readIdent(body, after).ident);
-				}
+				readBindingDecl(body, after, names);
+				for (const n of names) locals.add(n);
 			}
 			i = end;
 			continue;
