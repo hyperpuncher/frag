@@ -138,19 +138,10 @@ export function handleLive(request: Request): Response {
 
 ## benchmarks
 
-> bun 1.4.5 (linux x64), bundled minified output via `Bun.build` (`frag` 0.1.0 vs `@kitajs/html` 5.0.0-next.4 vs `hono/jsx` 4.13.8), all dynamic inputs require html escaping, and `RealWorldPage` uses `@kitajs/html`'s 1,000-component template materialized to `Buffer`
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./bench/benchmarks-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="./bench/benchmarks-light.svg" />
+  <img alt="frag Bun 1.5.0 AOT benchmarks vs @kitajs/html and hono/jsx" src="./bench/benchmarks-dark.svg" />
+</picture>
 
-| workload                                |         frag | @kitajs/html |   hono/jsx |   vs kita |   vs hono |
-| --------------------------------------- | -----------: | -----------: | ---------: | --------: | --------: |
-| `RealWorldPage` (1,000 items, `Buffer`) | **242.8 us** |   1,318.4 us | 3,443.0 us | **5.43x** | **14.2x** |
-| 200-row table (1,200 cells)             |  **57.4 us** |     148.8 us |   655.1 us | **2.59x** | **11.4x** |
-| 50-item datastar picker                 |  **23.4 us** |      57.1 us |   187.1 us | **2.44x** | **7.99x** |
-| nested layout + 20 cards                |  **6.93 us** |      17.8 us |    68.9 us | **2.57x** | **9.93x** |
-| dynamic card                            |  **0.22 us** |      0.59 us |    1.60 us | **2.67x** | **7.28x** |
-
-| footprint                            |                     frag |         @kitajs/html |              hono/jsx |           vs kita |           vs hono |
-| ------------------------------------ | -----------------------: | -------------------: | --------------------: | ----------------: | ----------------: |
-| heap delta (5k × 50 rows)            |              **1.18 MB** |              7.34 MB |               8.66 MB |     **6.2x less** |     **7.3x less** |
-| bundle (multi-component app)         | **3.37 KB** (1.42 KB gz) | 4.81 KB (1.92 KB gz) | 12.50 KB (5.31 KB gz) | **1.43x smaller** | **3.71x smaller** |
-| bundle (+ `frag/sse` + zstd/br/gzip) | **6.83 KB** (2.82 KB gz) |                  n/a |                   n/a |                   |                   |
-| runtime dependencies                 |                    **0** |                    1 |                     0 |                   |                   |
+> bun 1.5.0 AOT (`bun build --compile --aot`, linux x64): `frag` 0.3.5 vs `@kitajs/html` 5.0.0-next.5 vs `hono/jsx` 5.0.3. all dynamic inputs require html escaping, and `RealWorldPage` materializes 1,000 `Purchase` rows to a `Buffer`.
