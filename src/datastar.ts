@@ -50,10 +50,12 @@ export type SignalPath<
 				: `${Prefix}${K}`;
 		}[Extract<keyof T, string>];
 
+type SignalAttrKeys<T> = SignalPath<T> | CamelToKebab<SignalPath<T>> | (string & {});
+
 /** Signal keys and nested dot-paths of `Signals` (camelCase and kebab-case), or `string` by default. */
 export type SignalAttrKey = keyof Signals extends never
 	? string
-	: SignalPath<Signals> | CamelToKebab<SignalPath<Signals>> | (string & {});
+	: SignalAttrKeys<Signals>;
 
 /** Resolves a DOM interface when `lib: ["DOM"]` is enabled, or falls back cleanly. */
 export type DomType<

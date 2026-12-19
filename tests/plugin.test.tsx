@@ -17,7 +17,11 @@ afterAll(async () => {
 	if (tempDir) await rm(tempDir, { recursive: true, force: true });
 });
 
-async function compileAndLoad(source: string) {
+type CompiledMod = Record<string, (...args: any[]) => unknown>;
+
+async function compileAndLoad(
+	source: string,
+): Promise<{ compiled: string; mod: CompiledMod }> {
 	const compiled = transformFrag(
 		source.replaceAll('from "frag"', `from "${fragEntry}"`),
 		"tsx",
@@ -25,7 +29,8 @@ async function compileAndLoad(source: string) {
 	);
 	const file = join(tempDir, `mod-${++moduleCounter}.mjs`);
 	await Bun.write(file, compiled);
-	return { compiled, mod: await import(file) };
+	const mod = (await import(file)) as CompiledMod;
+	return { compiled, mod };
 }
 
 describe("frag/plugin compiler", () => {
@@ -131,7 +136,7 @@ describe("frag/plugin compiler", () => {
 		`,
 		);
 		expect(
-			mod.renderSample({
+			mod.renderSample!({
 				id: "s1",
 				title: "<hi>",
 				active: true,
@@ -172,7 +177,7 @@ line2\`;
 			}
 		`,
 		);
-		const html = mod.RenameInput({
+		const html = mod.RenameInput!({
 			endpoint: "/api/rename",
 			path: 'dir/"a"',
 			open: true,
@@ -218,13 +223,13 @@ line2\`;
 
 		expect(compiled).not.toContain("__fc(");
 		expect(compiled).not.toContain("__fe(");
-		expect(mod.makeAction("/search")).toBe(
+		expect(mod.makeAction!("/search")).toBe(
 			"@post('/search', { payload: { q: $query } })",
 		);
-		expect(mod.SearchInput({ active: true, url: "/list" })).toBe(
+		expect(mod.SearchInput!({ active: true, url: "/list" })).toBe(
 			'<input class="input is-active" data-init__delay.200ms="$ready = true" data-on-interval__duration.1s.leading="$ticks++" data-on-intersect__once__threshold.50="@get(\'/list\')" data-on:input__prevent__debounce.50ms="@get(\'/list\', { payload: { q: $query } })">',
 		);
-		expect(mod.SearchInput({ active: false, url: "/list" })).toBe(
+		expect(mod.SearchInput!({ active: false, url: "/list" })).toBe(
 			'<input class="input" data-init__delay.200ms="$ready = true" data-on-interval__duration.1s.leading="$ticks++" data-on-intersect__once__threshold.50="@get(\'/list\')" data-on:input__prevent__debounce.50ms="@get(\'/list\', { payload: { q: $query } })">',
 		);
 	});
@@ -271,13 +276,13 @@ line2\`;
 		expect(compiled).not.toContain("render(__fr(");
 		expect(compiled).toContain('.join("")');
 		expect(compiled).toContain("__fp(");
-		const { rows, html } = mod.List({
+		const { rows, html } = mod.List!({
 			user: { name: "ada" },
 			items: [
 				{ id: "a", active: true, tag: "new" },
 				{ id: "b", active: false },
 			],
-		});
+		}) as { rows: string[]; html: string };
 		expect(rows).toEqual([
 			"<button data-on:click=\"$picked = 'a'\">a</button>",
 			"<button data-on:click=\"$picked = 'b'\">b</button>",
@@ -330,7 +335,7 @@ line2\`;
 				);
 			}
 		`);
-		const html = mod.View("/models/list");
+		const html = mod.View!("/models/list");
 		expect(html).toContain(
 			`data-on-signal-patch="return (() => { if (document.getElementById('pop')?.matches(':popover-open')) { @get('/models/list'); } })()"`,
 		);
@@ -366,7 +371,7 @@ line2\`;
 		`);
 		const items = [{ path: "/a" }, { path: "/b" }];
 		const expectedHash = Bun.hash(JSON.stringify(["q", "/a", "/b"]));
-		const html = mod.Picker("q", items);
+		const html = mod.Picker!("q", items);
 		expect(html).toBe(
 			`<div data-effect="${expectedHash}n; queueMicrotask(() => window.refresh(el));"></div>`,
 		);
@@ -405,7 +410,7 @@ line2\`;
 				return (provider.name + " " + provider.id).toLowerCase();
 			}
 		`);
-		expect(mod.Option({ id: "openai", name: "OpenAI" })).toBe(
+		expect(mod.Option!({ id: "openai", name: "OpenAI" })).toBe(
 			`<button data-show="'openai openai'.includes($_query.trim().toLowerCase())" data-on:click="$_picked = 'selected';">OpenAI</button>`,
 		);
 	});

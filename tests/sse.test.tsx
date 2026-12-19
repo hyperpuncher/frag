@@ -112,7 +112,7 @@ describe("frag/sse", () => {
 				aborted = true;
 			},
 		});
-		const reader = keepalive.body!.getReader();
+		const reader = (keepalive.body as ReadableStream<Uint8Array>).getReader();
 		const first = await reader.read();
 		expect(decoder.decode(first.value)).toBe(":\n\n");
 		await reader.cancel();
@@ -121,6 +121,7 @@ describe("frag/sse", () => {
 
 	test("sseGenerator streams frames from an async generator", async () => {
 		const res = sseGenerator(async function* () {
+			await Promise.resolve();
 			yield patchElements(<span id="n">1</span>);
 			yield patchSignals({ step: 1 });
 		});

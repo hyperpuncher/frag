@@ -11,6 +11,7 @@ import type {
 	DatastarRafConfig,
 	DatastarResizeConfig,
 	DatastarSignalPatchConfig,
+	DatastarSignalPatchFilter,
 	DatastarTypedExprMap,
 	DomType,
 	SignalAttrKey,
@@ -400,25 +401,25 @@ interface DatastarAttributes<
 	 *
 	 * @see https://data-star.dev/reference/attributes#data-attr
 	 */
-	"data-attr:disabled"?: DatastarExpr<El> | boolean;
+	"data-attr:disabled"?: DatastarExpr<El> | true;
 	/**
 	 * Sets the `hidden` attribute reactively when the expression is truthy.
 	 *
 	 * @see https://data-star.dev/reference/attributes#data-attr
 	 */
-	"data-attr:hidden"?: DatastarExpr<El> | boolean;
+	"data-attr:hidden"?: DatastarExpr<El> | true;
 	/**
 	 * Sets the `open` boolean attribute reactively (e.g. on `<details>` or `<dialog>`).
 	 *
 	 * @see https://data-star.dev/reference/attributes#data-attr
 	 */
-	"data-attr:open"?: DatastarExpr<El> | boolean;
+	"data-attr:open"?: DatastarExpr<El> | true;
 	/**
 	 * Sets the `checked` boolean attribute reactively on checkboxes or radios.
 	 *
 	 * @see https://data-star.dev/reference/attributes#data-attr
 	 */
-	"data-attr:checked"?: DatastarExpr<El> | boolean;
+	"data-attr:checked"?: DatastarExpr<El> | true;
 	/**
 	 * Sets the `value` attribute reactively to the result of the expression.
 	 *
@@ -430,37 +431,37 @@ interface DatastarAttributes<
 	 *
 	 * @see https://data-star.dev/reference/attributes#data-attr
 	 */
-	"data-attr:aria-busy"?: DatastarExpr<El> | boolean;
+	"data-attr:aria-busy"?: DatastarExpr<El> | true;
 	/**
 	 * Sets `aria-expanded` reactively for disclosures, menus, and popovers.
 	 *
 	 * @see https://data-star.dev/reference/attributes#data-attr
 	 */
-	"data-attr:aria-expanded"?: DatastarExpr<El> | boolean;
+	"data-attr:aria-expanded"?: DatastarExpr<El> | true;
 	/**
 	 * Sets `aria-pressed` reactively for toggle buttons.
 	 *
 	 * @see https://data-star.dev/reference/attributes#data-attr
 	 */
-	"data-attr:aria-pressed"?: DatastarExpr<El> | boolean;
+	"data-attr:aria-pressed"?: DatastarExpr<El> | true;
 	/**
 	 * Sets `aria-selected` reactively for tabs and listbox options.
 	 *
 	 * @see https://data-star.dev/reference/attributes#data-attr
 	 */
-	"data-attr:aria-selected"?: DatastarExpr<El> | boolean;
+	"data-attr:aria-selected"?: DatastarExpr<El> | true;
 	/**
 	 * Sets `aria-disabled` reactively without removing the element from tab order.
 	 *
 	 * @see https://data-star.dev/reference/attributes#data-attr
 	 */
-	"data-attr:aria-disabled"?: DatastarExpr<El> | boolean;
+	"data-attr:aria-disabled"?: DatastarExpr<El> | true;
 	/**
 	 * Sets a single HTML attribute reactively to the result of the expression (removes it when `false` / `null` / `undefined`).
 	 *
 	 * @see https://data-star.dev/reference/attributes#data-attr
 	 */
-	[attr: `data-attr:${string}`]: DatastarExpr<El> | boolean | number;
+	[attr: `data-attr:${string}`]: DatastarExpr<El> | true | number;
 	/**
 	 * Creates a signal (if missing) and sets up two-way data binding between it and the element's value.
 	 *
@@ -484,7 +485,7 @@ interface DatastarAttributes<
 	 *
 	 * @see https://data-star.dev/reference/attributes#data-class
 	 */
-	[attr: `data-class:${string}`]: DatastarExpr<El> | boolean;
+	[attr: `data-class:${string}`]: DatastarExpr<El> | true;
 	/**
 	 * Creates a read-only computed signal whose value updates reactively whenever referenced signals change.
 	 *
@@ -627,7 +628,7 @@ interface DatastarAttributes<
 	 *
 	 * @see https://data-star.dev/reference/attributes#data-show
 	 */
-	"data-show"?: DatastarExpr<El> | boolean;
+	"data-show"?: DatastarExpr<El> | true;
 	/**
 	 * Patches (merges) one or more signals into the reactive store (accepts an object literal or expression string).
 	 *

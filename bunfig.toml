@@ -8,3 +8,11 @@ tabWidth = 4
 useTabs = true
 sortImports = true
 sortPackageJson = true
+
+[lint]
+typeAware = true
+
+[lint.rules]
+"oxc/no-accumulating-spread" = "error"
+"@typescript-eslint/no-empty-object-type" = "off"
+"@typescript-eslint/no-explicit-any" = "off"

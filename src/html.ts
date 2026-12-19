@@ -174,9 +174,10 @@ function serializeClass(value: ClassValue): string {
 		return String(value);
 	}
 	if (Array.isArray(value)) {
+		const items = value as readonly ClassValue[];
 		let out = "";
-		for (let i = 0; i < value.length; i++) {
-			const part = serializeClass(value[i]);
+		for (let i = 0; i < items.length; i++) {
+			const part = serializeClass(items[i]);
 			if (part) {
 				out = out ? out + " " + part : part;
 			}
@@ -309,6 +310,7 @@ function serializeAttr(key: string, value: unknown): string {
 				`Functions are not valid HTML attribute values (received for "${key}"). Enable frag/plugin to compile Datastar arrow functions.`,
 			);
 		default:
+			// eslint-disable-next-line @typescript-eslint/no-base-to-string
 			return attrPrefix(key) + escapeAttr(String(value)) + '"';
 	}
 }
@@ -404,6 +406,7 @@ export function _pa(prefix: string, value: unknown): string {
 			`Functions are not valid HTML attribute values (received for "${prefix.slice(1, -2)}").`,
 		);
 	}
+	// eslint-disable-next-line @typescript-eslint/no-base-to-string
 	return prefix + escapeAttr(String(value)) + '"';
 }
 

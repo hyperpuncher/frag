@@ -34,15 +34,14 @@
 	"scripts": {
 		"test": "bun test",
 		"check": "bun check",
-		"lint": "bunx oxlint",
-		"lint:fix": "bunx oxlint --fix",
+		"lint": "bun lint",
+		"lint:fix": "bun lint --fix",
 		"fmt": "bun fmt",
 		"fmt:check": "bun fmt --check",
 		"audit": "bunx fallow dead-code"
 	},
 	"devDependencies": {
-		"@types/bun": "^1.4.5",
-		"oxlint": "^1.97.0"
+		"@types/bun": "^1.5.0"
 	},
 	"engines": {
 		"bun": ">=1.4.5"

@@ -1,7 +1,6 @@
 import {
 	_dval,
 	_sval,
-	type DatastarTimingModifier,
 	formatDatastarModifiers,
 	isDatastarObjectAttr,
 	isModifiableRunAttr,
@@ -648,7 +647,7 @@ export function parseDatastarArrow(
 ): ParsedDatastarArrow | null {
 	const trimmed = expr.trim();
 	const paramNames: string[] = [];
-	let i = 0;
+	let i: number;
 
 	if (trimmed.charCodeAt(0) === 40) {
 		const parsedParams = parseCallArgs(trimmed, 0);
@@ -980,7 +979,7 @@ export function compileDatastarAttrInto(
 						obj[ne.key] = nlit.value;
 					}
 					if (!allStaticMods) break;
-					cfg[entry.key] = obj as DatastarTimingModifier;
+					cfg[entry.key] = obj;
 					continue;
 				}
 				allStaticMods = false;

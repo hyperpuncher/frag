@@ -1,3 +1,3 @@
 import { fragPlugin } from "./plugin";
 
-Bun.plugin(fragPlugin());
+void Bun.plugin(fragPlugin());

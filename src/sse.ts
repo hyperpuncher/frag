@@ -178,7 +178,12 @@ export function patchElements(
 
 /** Formats a `datastar-patch-elements` removal frame for `selector`. */
 export function removeElements(selector: string, options: SseEventOptions = {}): string {
-	return patchElements("", { ...options, selector, mode: "remove" });
+	return patchElements("", {
+		eventId: options.eventId,
+		retryDuration: options.retryDuration,
+		selector,
+		mode: "remove",
+	});
 }
 
 /** Formats a `datastar-patch-signals` SSE event frame. */
@@ -519,7 +524,7 @@ export function sseGenerator(
 	generator: () => AsyncGenerator<string, void, unknown>,
 	options: SseResponseOptions = {},
 ): Response {
-	const response = new Response(generator as unknown as ReadableStream, {
+	const response = new Response(generator, {
 		headers: mergeHeaders(options.headers),
 	});
 	return options.request ? compressSseResponse(options.request, response) : response;
