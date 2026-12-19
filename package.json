@@ -1,6 +1,6 @@
 {
 	"name": "@hyperpuncher/frag",
-	"version": "0.3.3",
+	"version": "0.3.4",
 	"description": "Fast, typesafe, safe-by-default JSX HTML compiler and Datastar SSE toolkit for Bun",
 	"keywords": [
 		"bun",
