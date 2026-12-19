@@ -106,7 +106,7 @@ use `ds(() => ...)` for reusable standalone datastar expressions, and `$$.foo` i
 
 ## sse helpers
 
-pass `{ request }` to `sseResponse`, `sseStream`, or `sseGenerator` to negotiate and apply compression (`zstd` > `br` > `gzip`) automatically:
+pass `{ request }` to `sseResponse`, `sseStream`, or `sseGenerator` to negotiate and apply compression (`br` > `zstd` > `gzip`) automatically:
 
 ```tsx
 import { isDatastarRequest, readSignals, sseResponse, sseStream } from "frag/sse";

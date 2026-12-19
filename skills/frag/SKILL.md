@@ -79,9 +79,9 @@ declare module "frag" {
 
 ## sse (`frag/sse`)
 
-- `sseResponse(events, { request? })`: one-shot SSE `Response` (returns HTTP 204 when empty). pass `request` to auto-compress (`zstd` > `br` > `gzip`).
+- `sseResponse(events, { request? })`: one-shot SSE `Response` (returns HTTP 204 when empty). pass `request` to auto-compress (`br` > `zstd` > `gzip`).
 - `sseStream(onStart, { request?, keepalive?, onAbort? })`: streaming `Response` with `stream.closed`, `stream.patchElements()`, `stream.removeElements()`, `stream.patchSignals()`, `stream.executeScript()`, `stream.redirect()`.
 - `sseGenerator(gen, { request? })`: stream directly from an async generator with optional compression.
-- `compressSseResponse(req, res)` & `negotiateEncoding(acceptEncoding)`: streaming SSE compression with per-chunk flushing (`zstd` > `br` > `gzip`).
+- `compressSseResponse(req, res)` & `negotiateEncoding(acceptEncoding)`: streaming SSE compression with per-chunk flushing (`br` > `zstd` > `gzip`).
 - `isDatastarRequest(req)`: checks `Datastar-Request: true`.
 - `readSignals<T>(req, validator?)`: parse Datastar signals from GET query or POST JSON body with optional schema validation.

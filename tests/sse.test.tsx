@@ -223,11 +223,11 @@ describe("frag/sse", () => {
 		expect(await res.text()).toBe(removeElements("#old") + redirect("/home"));
 	});
 
-	test("negotiates zstd > br > gzip and compresses finite and streaming SSE responses", async () => {
-		expect(negotiateEncoding("gzip, deflate, br, zstd")).toBe("zstd");
-		expect(negotiateEncoding("gzip, br")).toBe("br");
+	test("negotiates br > zstd > gzip and compresses finite and streaming SSE responses", async () => {
+		expect(negotiateEncoding("gzip, deflate, br, zstd")).toBe("br");
+		expect(negotiateEncoding("gzip, zstd")).toBe("zstd");
 		expect(negotiateEncoding("gzip")).toBe("gzip");
-		expect(negotiateEncoding("br;q=0.9, zstd;q=0.5")).toBe("br");
+		expect(negotiateEncoding("zstd;q=0.9, br;q=0.5")).toBe("zstd");
 		expect(negotiateEncoding("gzip;q=0.5, identity;q=1")).toBeUndefined();
 		expect(negotiateEncoding(null)).toBeUndefined();
 

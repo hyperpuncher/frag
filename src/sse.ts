@@ -14,7 +14,7 @@ import type { SignalsRecord } from "./datastar";
 import { escapeAttr } from "./escape";
 import { Html } from "./html";
 
-const ENCODINGS = ["zstd", "br", "gzip"] as const;
+const ENCODINGS = ["br", "zstd", "gzip"] as const;
 
 export type SseEncoding = (typeof ENCODINGS)[number];
 type StreamCompressor = ZstdCompress | BrotliCompress | Gzip;
@@ -106,7 +106,7 @@ type ResponseHeaders = ConstructorParameters<typeof Headers>[0];
 
 export type SseResponseOptions = {
 	headers?: ResponseHeaders;
-	/** When provided, negotiates and applies streaming compression (`zstd` > `br` > `gzip`). */
+	/** When provided, negotiates and applies streaming compression (`br` > `zstd` > `gzip`). */
 	request?: Request;
 };
 
@@ -246,7 +246,7 @@ export function isDatastarRequest(request: Request): boolean {
 	return request.headers.get("datastar-request") === "true";
 }
 
-/** Negotiates the best supported encoding from `Accept-Encoding` (`zstd` > `br` > `gzip`). */
+/** Negotiates the best supported encoding from `Accept-Encoding` (`br` > `zstd` > `gzip`). */
 export function negotiateEncoding(
 	acceptEncoding: string | null,
 ): SseEncoding | undefined {
@@ -299,17 +299,20 @@ function appendVaryAcceptEncoding(headers: Headers): void {
 
 function createStreamCompressor(encoding: SseEncoding): StreamCompressor {
 	switch (encoding) {
-		case "zstd":
-			// Level 6 activates lazy2 matching; a 1 MiB window (windowLog 20) keeps SSE history with 4x less RAM than W22.
-			return createZstdCompress({
+		case "br":
+			// Quality 5 + 1 MiB window (lgwin 20) matches default size with 4x less RAM per keepalive stream.
+			return createBrotliCompress({
 				params: {
-					[constants.ZSTD_c_compressionLevel]: 6,
-					[constants.ZSTD_c_windowLog]: 20,
+					[constants.BROTLI_PARAM_QUALITY]: 5,
+					[constants.BROTLI_PARAM_LGWIN]: 20,
 				},
 			});
-		case "br":
-			return createBrotliCompress({
-				params: { [constants.BROTLI_PARAM_QUALITY]: 5 },
+		case "zstd":
+			return createZstdCompress({
+				params: {
+					[constants.ZSTD_c_compressionLevel]: 3,
+					[constants.ZSTD_c_windowLog]: 20,
+				},
 			});
 		case "gzip":
 			return createGzip({ level: 4 });
@@ -376,7 +379,7 @@ async function pumpCompressedStream(
 
 /**
  * Compresses a `text/event-stream` `Response` using the best client-supported encoding
- * (`zstd` > `br` > `gzip`) with per-chunk flushing so SSE events arrive immediately.
+ * (`br` > `zstd` > `gzip`) with per-chunk flushing so SSE events arrive immediately.
  */
 export function compressSseResponse(request: Request, response: Response): Response {
 	if (
@@ -411,12 +414,12 @@ export function compressSseResponse(request: Request, response: Response): Respo
 function compressPayloadSync(payload: string, encoding: SseEncoding): Uint8Array {
 	const bytes = Buffer.from(payload);
 	switch (encoding) {
-		case "zstd":
-			return Bun.zstdCompressSync(bytes, { level: 6 });
 		case "br":
 			return brotliCompressSync(bytes, {
 				params: { [constants.BROTLI_PARAM_QUALITY]: 5 },
 			});
+		case "zstd":
+			return Bun.zstdCompressSync(bytes, { level: 3 });
 		case "gzip":
 			return Bun.gzipSync(bytes, { level: 4 });
 	}
@@ -575,7 +578,7 @@ export function sseResponse(
 export type HtmlResponseOptions = PatchElementsOptions & {
 	status?: number;
 	headers?: ResponseHeaders;
-	/** When provided, negotiates and applies compression (`zstd` > `br` > `gzip`). */
+	/** When provided, negotiates and applies compression (`br` > `zstd` > `gzip`). */
 	request?: Request;
 };
 
@@ -621,7 +624,7 @@ export type SignalsResponseOptions = {
 	onlyIfMissing?: boolean;
 	status?: number;
 	headers?: ResponseHeaders;
-	/** When provided, negotiates and applies compression (`zstd` > `br` > `gzip`). */
+	/** When provided, negotiates and applies compression (`br` > `zstd` > `gzip`). */
 	request?: Request;
 };
 
