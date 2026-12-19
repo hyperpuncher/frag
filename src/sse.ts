@@ -527,7 +527,9 @@ export function sseGenerator(
 	generator: () => AsyncGenerator<string, void, unknown>,
 	options: SseResponseOptions = {},
 ): Response {
-	const response = new Response(generator, {
+	// Consumers with "DOM" in tsconfig `lib` resolve `Response` against `lib.dom.d.ts`, whose `BodyInit` omits Bun's async generator body.
+	// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
+	const response = new Response(generator as unknown as ReadableStream, {
 		headers: mergeHeaders(options.headers),
 	});
 	return options.request ? compressSseResponse(options.request, response) : response;
