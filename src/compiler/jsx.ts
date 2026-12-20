@@ -698,8 +698,7 @@ export function transformExpr(
 			hasDs &&
 			ch === 100 &&
 			code.startsWith("ds(", i) &&
-			(i === 0 ||
-				(!isIdentPart(code.charCodeAt(i - 1)) && code.charCodeAt(i - 1) !== 46))
+			isStandaloneStart(code, i)
 		) {
 			const parsed = parseCallArgs(code, i + 2);
 			if (parsed && parsed.args.length === 1) {

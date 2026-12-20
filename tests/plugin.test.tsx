@@ -414,4 +414,24 @@ line2\`;
 			`<button data-show="'openai openai'.includes($_query.trim().toLowerCase())" data-on:click="$_picked = 'selected';">OpenAI</button>`,
 		);
 	});
+
+	test("rewrites $., $$., and server captures inside spread expressions", async () => {
+		const { mod } = await compileAndLoad(`
+			import { $, $$, render } from "frag";
+
+			export function Prefs(extra: string[]) {
+				return render(
+					<div
+						data-on:update={(e) => {
+							$.prefs = { ...$.prefs, ...e.detail };
+							$$.items = [...$$.items, ...extra];
+						}}
+					/>,
+				);
+			}
+		`);
+		expect(mod.Prefs!(["a", "b"])).toBe(
+			`<div data-on:update="$prefs = { ...$prefs, ...evt.detail }; $$items = [...$$items, ...[&quot;a&quot;,&quot;b&quot;]];"></div>`,
+		);
+	});
 });

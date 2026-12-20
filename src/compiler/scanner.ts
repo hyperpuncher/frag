@@ -370,7 +370,12 @@ export function emitParts(parts: Part[]): string {
 export function isStandaloneStart(code: string, i: number): boolean {
 	if (i === 0) return true;
 	const prev = code.charCodeAt(i - 1);
-	return !isIdentPart(prev) && prev !== 46;
+	if (isIdentPart(prev)) return false;
+	if (prev === 46) {
+		// Allow spread/rest `...ident`, reject member access `.ident`
+		return i >= 3 && code.charCodeAt(i - 2) === 46 && code.charCodeAt(i - 3) === 46;
+	}
+	return true;
 }
 
 export function splitTopLevel(code: string): string[] {

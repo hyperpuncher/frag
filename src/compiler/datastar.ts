@@ -202,11 +202,7 @@ export function collectModuleScope(
 			continue;
 		}
 
-		if (
-			isIdentStart(ch) &&
-			(i === 0 ||
-				(!isIdentPart(code.charCodeAt(i - 1)) && code.charCodeAt(i - 1) !== 46))
-		) {
+		if (isIdentStart(ch) && isStandaloneStart(code, i)) {
 			const { ident, end } = readIdent(code, i);
 			const after = skipWs(code, end);
 
@@ -350,11 +346,7 @@ export function collectScopeAt(
 			continue;
 		}
 
-		if (
-			isIdentStart(ch) &&
-			(i === 0 ||
-				(!isIdentPart(code.charCodeAt(i - 1)) && code.charCodeAt(i - 1) !== 46))
-		) {
+		if (isIdentStart(ch) && isStandaloneStart(code, i)) {
 			const { ident, end } = readIdent(code, i);
 
 			// Bare arrow param: `item => ...`
@@ -461,11 +453,7 @@ function collectArrowLocals(body: string, paramNames: readonly string[]): Set<st
 			i++;
 			continue;
 		}
-		if (
-			isIdentStart(ch) &&
-			(i === 0 ||
-				(!isIdentPart(body.charCodeAt(i - 1)) && body.charCodeAt(i - 1) !== 46))
-		) {
+		if (isIdentStart(ch) && isStandaloneStart(body, i)) {
 			const { ident, end } = readIdent(body, i);
 			const after = skipWs(body, end);
 			if (body.startsWith("=>", after)) {
@@ -815,49 +803,37 @@ export function compileDatastarBodyInto(
 			continue;
 		}
 
-		const prevIsIdent = i > 0 && isIdentPart(body.charCodeAt(i - 1));
-		const prevIsDot = i > 0 && body.charCodeAt(i - 1) === 46;
-
-		if (
-			!prevIsIdent &&
-			!prevIsDot &&
-			ch === 100 &&
-			body.startsWith("ds.", i) &&
-			i + 3 < body.length &&
-			isIdentStart(body.charCodeAt(i + 3))
-		) {
-			chunk += "@";
-			i += 3;
-			continue;
-		}
-
-		if (
-			!prevIsIdent &&
-			!prevIsDot &&
-			ch === 36 &&
-			body.startsWith("$$.", i) &&
-			i + 3 < body.length &&
-			isIdentStart(body.charCodeAt(i + 3))
-		) {
-			chunk += "$$";
-			i += 3;
-			continue;
-		}
-
-		if (
-			!prevIsIdent &&
-			!prevIsDot &&
-			ch === 36 &&
-			body.startsWith("$.", i) &&
-			i + 2 < body.length &&
-			isIdentStart(body.charCodeAt(i + 2))
-		) {
-			chunk += "$";
-			i += 2;
-			continue;
-		}
-
-		if (!prevIsIdent && !prevIsDot && isIdentStart(ch)) {
+		if (isIdentStart(ch) && isStandaloneStart(body, i)) {
+			if (
+				ch === 100 &&
+				body.startsWith("ds.", i) &&
+				i + 3 < body.length &&
+				isIdentStart(body.charCodeAt(i + 3))
+			) {
+				chunk += "@";
+				i += 3;
+				continue;
+			}
+			if (ch === 36) {
+				if (
+					body.startsWith("$$.", i) &&
+					i + 3 < body.length &&
+					isIdentStart(body.charCodeAt(i + 3))
+				) {
+					chunk += "$$";
+					i += 3;
+					continue;
+				}
+				if (
+					body.startsWith("$.", i) &&
+					i + 2 < body.length &&
+					isIdentStart(body.charCodeAt(i + 2))
+				) {
+					chunk += "$";
+					i += 2;
+					continue;
+				}
+			}
 			const { ident, end } = readIdent(body, i);
 			const nextWs = skipWs(body, end);
 			const isObjKey = body.charCodeAt(nextWs) === 58;
@@ -1347,8 +1323,7 @@ export function assertNoStrayAmbientRefs(
 			continue;
 		}
 		const ch = code.charCodeAt(i);
-		const prev = i > 0 ? code.charCodeAt(i - 1) : 0;
-		if (!isIdentPart(prev) && prev !== 46) {
+		if (isStandaloneStart(code, i)) {
 			if (
 				ch === 100 &&
 				code.startsWith("ds.", i) &&
