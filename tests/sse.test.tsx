@@ -144,8 +144,16 @@ describe("frag/sse", () => {
 		});
 		expect(await readSignals<{ count: number }>(postReq)).toEqual({ count: 3 });
 
-		const badReq = new Request("http://localhost/api");
-		await expect(readSignals(badReq)).rejects.toThrow();
+		for (const badReq of [
+			new Request("http://localhost/api"),
+			new Request("http://localhost/api?datastar=%7Bbad"),
+			new Request("http://localhost/api", { method: "POST", body: "{bad" }),
+			new Request("http://localhost/api", { method: "POST", body: "[1,2]" }),
+		]) {
+			const err = await readSignals(badReq).catch((e: unknown) => e);
+			expect(err).toBeInstanceOf(SignalValidationError);
+			expect((err as SignalValidationError).status).toBe(400);
+		}
 	});
 
 	test("readSignals supports pi-schema style validators and custom parsers", async () => {

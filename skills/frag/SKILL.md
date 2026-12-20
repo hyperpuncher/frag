@@ -84,4 +84,4 @@ declare module "frag" {
 - `sseGenerator(gen, { request? })`: stream directly from an async generator with optional compression.
 - `compressSseResponse(req, res)` & `negotiateEncoding(acceptEncoding)`: streaming SSE compression with per-chunk flushing (`br` > `zstd` > `gzip`).
 - `isDatastarRequest(req)`: checks `Datastar-Request: true`.
-- `readSignals<T>(req, validator?)`: parse Datastar signals from GET query or POST JSON body with optional schema validation.
+- `readSignals<T>(req, validator?)`: parse Datastar signals from GET/DELETE query or POST JSON body with optional schema validation; throws `SignalValidationError` (`status = 400`) on missing, malformed, or invalid payloads.

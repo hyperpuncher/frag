@@ -681,9 +681,10 @@ export type SignalValidator<T> =
 	| ((value: unknown) => T);
 
 export class SignalValidationError extends Error {
+	readonly status = 400;
 	readonly errors: readonly unknown[];
 
-	constructor(message: string, errors: readonly unknown[]) {
+	constructor(message: string, errors: readonly unknown[] = []) {
 		super(message);
 		this.name = "SignalValidationError";
 		this.errors = errors;
@@ -693,6 +694,7 @@ export class SignalValidationError extends Error {
 /**
  * Reads Datastar client signals from a `Request` (`?datastar=` on GET/DELETE, JSON body otherwise).
  * Optionally validates and types the payload with a `pi-schema` validator or custom parser.
+ * Throws `SignalValidationError` (with `status = 400`) for missing, malformed, or invalid payloads.
  */
 export async function readSignals<T = Record<string, unknown>>(
 	request: Request,
@@ -711,15 +713,23 @@ export async function readSignals<T = Record<string, unknown>>(
 		const url = new URL(request.url);
 		const rawParam = url.searchParams.get("datastar");
 		if (rawParam === null) {
-			throw new Error("Missing datastar query parameter.");
+			throw new SignalValidationError("Missing datastar query parameter.");
 		}
-		parsed = JSON.parse(rawParam);
+		try {
+			parsed = JSON.parse(rawParam);
+		} catch {
+			throw new SignalValidationError("Invalid Datastar JSON query parameter.");
+		}
 	} else {
-		parsed = await request.json();
+		try {
+			parsed = await request.json();
+		} catch {
+			throw new SignalValidationError("Invalid Datastar JSON body.");
+		}
 	}
 
 	if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-		throw new TypeError("Datastar signals must be a JSON object.");
+		throw new SignalValidationError("Datastar signals must be a JSON object.");
 	}
 
 	if (!validator) {
