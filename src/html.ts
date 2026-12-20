@@ -44,7 +44,12 @@ export type ClassValue =
 	| readonly ClassValue[]
 	| Record<string, unknown>;
 
-export type StyleValue = string | Record<string, string | number | null | undefined>;
+export type StyleValue =
+	| string
+	| false
+	| null
+	| undefined
+	| Record<string, string | number | false | null | undefined>;
 
 export type DatastarExprMap = Record<
 	string,
@@ -198,13 +203,16 @@ function serializeClass(value: ClassValue): string {
 }
 
 function serializeStyle(value: StyleValue): string {
+	if (!value) {
+		return "";
+	}
 	if (typeof value === "string") {
 		return escapeAttr(value);
 	}
 	let out = "";
 	for (const key in value) {
 		const val = value[key];
-		if (val === null || val === undefined) {
+		if (val === null || val === undefined || val === false) {
 			continue;
 		}
 		out +=

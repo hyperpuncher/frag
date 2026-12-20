@@ -73,12 +73,16 @@ describe("frag JSX rendering", () => {
 						msTransform: "scale(1)",
 						opacity: 0,
 						display: undefined,
+						color: false,
 					}}
 				/>,
 			),
 		).toBe(
 			'<div style="background-color:red;--favicon:url(&quot;a.svg&quot;);-ms-transform:scale(1);opacity:0;"></div>',
 		);
+		const hidden = false as boolean;
+		expect(render(<div style={hidden && "display: none"} />)).toBe("<div></div>");
+		expect(render(<div style={null} />)).toBe("<div></div>");
 	});
 
 	test("throws on invalid function attributes and object/promise children", () => {
