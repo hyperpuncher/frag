@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { brotliDecompressSync } from "node:zlib";
 
 import {
-	compressSseResponse,
+	compressResponse,
 	executeScript,
 	htmlResponse,
 	isDatastarRequest,
@@ -198,6 +198,31 @@ describe("frag/sse", () => {
 			body: JSON.stringify({ n: "42" }),
 		});
 		expect(await readSignals(coerceReq, coercing)).toEqual({ n: 42 });
+
+		// Compiled type-guard validator (pi-schema compile().check)
+		const checker = {
+			check(value: unknown): value is { ok: boolean } {
+				return typeof (value as { ok?: unknown }).ok === "boolean";
+			},
+		};
+		expect(
+			await readSignals(
+				new Request("http://localhost/api", {
+					method: "POST",
+					body: JSON.stringify({ ok: true }),
+				}),
+				checker,
+			),
+		).toEqual({ ok: true });
+		await expect(
+			readSignals(
+				new Request("http://localhost/api", {
+					method: "POST",
+					body: JSON.stringify({ ok: "no" }),
+				}),
+				checker,
+			),
+		).rejects.toBeInstanceOf(SignalValidationError);
 	});
 
 	test("supports removeElements, safe redirect, isDatastarRequest, and stream.closed", async () => {
@@ -282,15 +307,6 @@ describe("frag/sse", () => {
 				decoder.decode(decompress(new Uint8Array(await streaming.arrayBuffer()))),
 			).toBe(expected);
 		}
-
-		// compressSseResponse passes through non-SSE responses untouched
-		const plain = new Response("hello", {
-			headers: { "content-type": "text/plain" },
-		});
-		const req = new Request("http://localhost/", {
-			headers: { "accept-encoding": "zstd" },
-		});
-		expect(compressSseResponse(req, plain)).toBe(plain);
 	});
 
 	test("htmlResponse and signalsResponse set Datastar headers and optional compression", async () => {
@@ -322,5 +338,93 @@ describe("frag/sse", () => {
 				Bun.zstdDecompressSync(new Uint8Array(await sigRes.arrayBuffer())),
 			),
 		).toBe('{"ready":true}');
+	});
+
+	test("compressResponse compresses compressible HTTP responses and respects HTTP guards", async () => {
+		const payload = "<div>" + "hello world ".repeat(120) + "</div>";
+		const req = new Request("http://localhost/page", {
+			headers: { "accept-encoding": "br, zstd, gzip" },
+		});
+
+		const htmlRes = compressResponse(
+			req,
+			new Response(payload, {
+				headers: {
+					"content-type": "text/html; charset=utf-8",
+					"content-length": String(payload.length),
+					etag: '"abc123"',
+				},
+			}),
+		);
+		expect(htmlRes.headers.get("content-encoding")).toBe("br");
+		expect(htmlRes.headers.get("vary")).toBe("Accept-Encoding");
+		expect(htmlRes.headers.get("etag")).toBe('W/"abc123"');
+		expect(htmlRes.headers.has("content-length")).toBe(false);
+		expect(
+			decoder.decode(
+				brotliDecompressSync(new Uint8Array(await htmlRes.arrayBuffer())),
+			),
+		).toBe(payload);
+
+		const sseRes = compressResponse(
+			req,
+			sseResponse([{ type: "elements", elements: <p>hi</p> }]),
+		);
+		expect(sseRes.headers.get("content-encoding")).toBe("br");
+		expect(
+			decoder.decode(
+				brotliDecompressSync(new Uint8Array(await sseRes.arrayBuffer())),
+			),
+		).toBe(patchElements(<p>hi</p>));
+
+		const plainRes = compressResponse(
+			new Request("http://localhost/page"),
+			new Response(payload, { headers: { "content-type": "application/json" } }),
+		);
+		expect(plainRes.headers.has("content-encoding")).toBe(false);
+		expect(plainRes.headers.get("vary")).toBe("Accept-Encoding");
+		expect(await plainRes.text()).toBe(payload);
+
+		for (const skipped of [
+			compressResponse(
+				new Request("http://localhost/page", {
+					method: "HEAD",
+					headers: { "accept-encoding": "br" },
+				}),
+				new Response(payload, { headers: { "content-type": "text/html" } }),
+			),
+			compressResponse(
+				new Request("http://localhost/page", {
+					headers: { "accept-encoding": "br", range: "bytes=0-10" },
+				}),
+				new Response(payload, { headers: { "content-type": "text/html" } }),
+			),
+			compressResponse(
+				req,
+				new Response(payload, {
+					headers: {
+						"content-type": "text/html",
+						"cache-control": "public, no-transform",
+					},
+				}),
+			),
+			compressResponse(
+				req,
+				new Response(payload, { headers: { "content-type": "image/png" } }),
+			),
+			compressResponse(
+				req,
+				new Response("tiny", {
+					headers: { "content-type": "text/plain", "content-length": "4" },
+				}),
+			),
+		]) {
+			expect(skipped.headers.has("content-encoding")).toBe(false);
+		}
+
+		const encoded = new Response(payload, {
+			headers: { "content-type": "text/plain", "content-encoding": "gzip" },
+		});
+		expect(compressResponse(req, encoded)).toBe(encoded);
 	});
 });

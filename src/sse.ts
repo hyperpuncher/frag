@@ -15,6 +15,12 @@ import { escapeAttr } from "./escape";
 import { Html } from "./html";
 
 const ENCODINGS = ["br", "zstd", "gzip"] as const;
+const DEFAULT_MIN_COMPRESSION_SIZE = 1_024;
+const COMPRESSIBLE_APP_TYPES = new Set([
+	"application/javascript",
+	"application/json",
+	"application/xml",
+]);
 
 export type SseEncoding = (typeof ENCODINGS)[number];
 type StreamCompressor = ZstdCompress | BrotliCompress | Gzip;
@@ -336,17 +342,31 @@ type StreamReader = {
 	releaseLock(): void;
 };
 
+function responseContentType(headers: Headers): string | undefined {
+	return headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();
+}
+
+function isCompressibleContentType(contentType: string): boolean {
+	return (
+		contentType.startsWith("text/") ||
+		contentType === "image/svg+xml" ||
+		COMPRESSIBLE_APP_TYPES.has(contentType) ||
+		contentType.endsWith("+json") ||
+		contentType.endsWith("+xml")
+	);
+}
+
 async function pumpCompressedStream(
 	reader: StreamReader,
 	compressor: StreamCompressor,
-	encoding: SseEncoding,
+	flushEncoding?: SseEncoding,
 ): Promise<void> {
 	let sourceEnded = false;
 	const cancelSource = () => {
 		if (!sourceEnded) void reader.cancel().catch(() => {});
 	};
 	compressor.once("close", cancelSource);
-	const op = flushOperation(encoding);
+	const op = flushEncoding ? flushOperation(flushEncoding) : undefined;
 	try {
 		while (true) {
 			const { done, value } = await reader.read();
@@ -357,9 +377,11 @@ async function pumpCompressedStream(
 			await new Promise<void>((resolve, reject) => {
 				compressor.write(value, (err) => (err ? reject(err) : resolve()));
 			});
-			await new Promise<void>((resolve) => {
-				compressor.flush(op, () => resolve());
-			});
+			if (op !== undefined) {
+				await new Promise<void>((resolve) => {
+					compressor.flush(op, () => resolve());
+				});
+			}
 		}
 		if (!compressor.destroyed) {
 			await new Promise<void>((resolve) => {
@@ -377,32 +399,77 @@ async function pumpCompressedStream(
 	}
 }
 
+export type CompressResponseOptions = {
+	/** Minimum `Content-Length` in bytes before compressing non-SSE responses (default `1024`). */
+	minSize?: number;
+};
+
 /**
- * Compresses a `text/event-stream` `Response` using the best client-supported encoding
- * (`br` > `zstd` > `gzip`) with per-chunk flushing so SSE events arrive immediately.
+ * Compresses an HTTP `Response` using the best client-supported encoding (`br` > `zstd` > `gzip`).
+ * Applies per-chunk flushing for `text/event-stream` (SSE) responses, and compresses
+ * compressible non-SSE responses while respecting `HEAD`, `Range`, `206`, `Content-Range`,
+ * `Cache-Control: no-transform`, `minSize`, weak `ETag`, and `Vary: Accept-Encoding`.
  */
-export function compressSseResponse(request: Request, response: Response): Response {
-	if (
-		!response.body ||
-		response.headers.has("content-encoding") ||
-		response.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase() !==
-			"text/event-stream"
-	) {
+export function compressResponse(
+	request: Request,
+	response: Response,
+	options: CompressResponseOptions = {},
+): Response {
+	if (!response.body || response.headers.has("content-encoding")) {
 		return response;
 	}
+	const contentType = responseContentType(response.headers);
+	const isSse = contentType === "text/event-stream";
+
+	if (!isSse) {
+		if (
+			request.method === "HEAD" ||
+			request.headers.has("range") ||
+			response.status === 206 ||
+			response.headers.has("content-range") ||
+			response.headers
+				.get("cache-control")
+				?.toLowerCase()
+				.includes("no-transform") ||
+			!contentType ||
+			!isCompressibleContentType(contentType)
+		) {
+			return response;
+		}
+		const minSize = options.minSize ?? DEFAULT_MIN_COMPRESSION_SIZE;
+		const contentLength = response.headers.get("content-length");
+		if (contentLength && Number(contentLength) < minSize) {
+			return response;
+		}
+	}
+
 	const encoding = negotiateEncoding(request.headers.get("accept-encoding"));
 	if (!encoding) {
-		return response;
+		if (isSse) return response;
+		const headers = new Headers(response.headers);
+		appendVaryAcceptEncoding(headers);
+		return new Response(response.body, {
+			status: response.status,
+			statusText: response.statusText,
+			headers,
+		});
 	}
 
 	const headers = new Headers(response.headers);
 	appendVaryAcceptEncoding(headers);
 	headers.set("content-encoding", encoding);
 	headers.delete("content-length");
+	const etag = headers.get("etag");
+	if (etag && !etag.startsWith("W/")) {
+		headers.set("etag", `W/${etag}`);
+	}
 
 	const compressor = createStreamCompressor(encoding);
-	void pumpCompressedStream(response.body.getReader(), compressor, encoding);
-
+	void pumpCompressedStream(
+		response.body.getReader(),
+		compressor,
+		isSse ? encoding : undefined,
+	);
 	const compressedBody: object = Readable.toWeb(compressor);
 	return new Response(compressedBody as ReadableStream<Uint8Array>, {
 		status: response.status,
@@ -516,7 +583,7 @@ export function sseStream(
 	});
 
 	const response = new Response(body, { headers: mergeHeaders(options.headers) });
-	return options.request ? compressSseResponse(options.request, response) : response;
+	return options.request ? compressResponse(options.request, response) : response;
 }
 
 /**
@@ -532,7 +599,7 @@ export function sseGenerator(
 	const response = new Response(generator as unknown as ReadableStream, {
 		headers: mergeHeaders(options.headers),
 	});
-	return options.request ? compressSseResponse(options.request, response) : response;
+	return options.request ? compressResponse(options.request, response) : response;
 }
 
 /**
@@ -661,7 +728,7 @@ export function signalsResponse(
 
 /**
  * Structural validator interface compatible with `@earendil-works/pi-schema`
- * (`Validator.validate` and `CoercingValidator.parse`) or any custom parser function.
+ * (`compile().check`, `validate`, `parse`) or any custom parser function.
  */
 export type SignalValidator<T> =
 	| {
@@ -677,6 +744,9 @@ export type SignalValidator<T> =
 			):
 				| { readonly ok: true; readonly value: T }
 				| { readonly ok: false; readonly errors: readonly unknown[] };
+	  }
+	| {
+			check(value: unknown): value is T;
 	  }
 	| ((value: unknown) => T);
 
@@ -739,11 +809,16 @@ export async function readSignals<T = Record<string, unknown>>(
 	if (typeof validator === "function") {
 		return validator(parsed);
 	}
-
-	const result =
-		"parse" in validator ? validator.parse(parsed) : validator.validate(parsed);
-	if (!result.ok) {
-		throw new SignalValidationError("Invalid Datastar signals.", result.errors);
+	if ("parse" in validator || "validate" in validator) {
+		const result =
+			"parse" in validator ? validator.parse(parsed) : validator.validate(parsed);
+		if (!result.ok) {
+			throw new SignalValidationError("Invalid Datastar signals.", result.errors);
+		}
+		return result.value;
 	}
-	return result.value;
+	if (!validator.check(parsed)) {
+		throw new SignalValidationError("Invalid Datastar signals.");
+	}
+	return parsed;
 }
