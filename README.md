@@ -143,5 +143,3 @@ export function handleLive(request: Request): Response {
   <source media="(prefers-color-scheme: light)" srcset="./bench/benchmarks-light.svg" />
   <img alt="frag Bun 1.5.0 AOT benchmarks vs @kitajs/html and hono/jsx" src="./bench/benchmarks-dark.svg" />
 </picture>
-
-> bun 1.5.0 AOT (`bun build --compile --aot`, linux x64): `frag` 0.3.9 vs `@kitajs/html` 5.0.0 vs `hono/jsx` 5.0.3. all dynamic inputs require html escaping, and `RealWorldPage` materializes 1,000 `Purchase` rows to a `Buffer`.
