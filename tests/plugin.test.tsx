@@ -434,4 +434,80 @@ line2\`;
 			`<div data-on:update="$prefs = { ...$prefs, ...evt.detail }; $$items = [...$$items, ...[&quot;a&quot;,&quot;b&quot;]];"></div>`,
 		);
 	});
+
+	test("preserves wrapper elements when .map() is inside ternaries, &&, ||, or ??", async () => {
+		const { compiled, mod } = await compileAndLoad(`
+			import { render } from "frag";
+
+			export function NestedTernary(tab: string, items: string[]) {
+				return render(
+					<div class="root">
+						{tab === "a" ? (
+							<div class="outer">
+								<div class="inner">
+									{items.length === 0 ? (
+										<div class="empty">empty</div>
+									) : (
+										items.map((x) => <span>{x}</span>)
+									)}
+								</div>
+								<div class="after">after</div>
+							</div>
+						) : (
+							<div class="other">other</div>
+						)}
+					</div>,
+				);
+			}
+
+			export function LogicalMap(show: boolean, fallback: string | null, items: string[]) {
+				return render(
+					<section>
+						<div class="and">{show && items.map((x) => <b>{x}</b>)}</div>
+						<div class="or">{fallback || items.map((x) => <i>{x}</i>)}</div>
+						<div class="nullish">{fallback ?? items.map((x) => <u>{x}</u>)}</div>
+					</section>,
+				);
+			}
+
+			export function ChainedTernary(mode: number, items: string[]) {
+				return render(
+					<div class="wrap">
+						{mode === 0 ? (
+							<p>zero</p>
+						) : mode === 1 ? (
+							<p>one</p>
+						) : (
+							items.map((x) => <p>{x}</p>)
+						)}
+					</div>,
+				);
+			}
+		`);
+
+		expect(mod.NestedTernary!("a", [])).toBe(
+			'<div class="root"><div class="outer"><div class="inner"><div class="empty">empty</div></div><div class="after">after</div></div></div>',
+		);
+		expect(mod.NestedTernary!("a", ["x", "y"])).toBe(
+			'<div class="root"><div class="outer"><div class="inner"><span>x</span><span>y</span></div><div class="after">after</div></div></div>',
+		);
+		expect(mod.NestedTernary!("b", ["x"])).toBe(
+			'<div class="root"><div class="other">other</div></div>',
+		);
+
+		expect(mod.LogicalMap!(false, null, ["a"])).toBe(
+			'<section><div class="and"></div><div class="or"><i>a</i></div><div class="nullish"><u>a</u></div></section>',
+		);
+		expect(mod.LogicalMap!(true, "fb", ["a", "b"])).toBe(
+			'<section><div class="and"><b>a</b><b>b</b></div><div class="or">fb</div><div class="nullish">fb</div></section>',
+		);
+
+		expect(mod.ChainedTernary!(0, ["z"])).toBe('<div class="wrap"><p>zero</p></div>');
+		expect(mod.ChainedTernary!(1, ["z"])).toBe('<div class="wrap"><p>one</p></div>');
+		expect(mod.ChainedTernary!(2, ["a", "b"])).toBe(
+			'<div class="wrap"><p>a</p><p>b</p></div>',
+		);
+		// Ternary + && with .map() should inline directly without __fr() wrapper allocations
+		expect(compiled).not.toContain('__fr("<div class=\\"empty\\">empty</div>")');
+	});
 });

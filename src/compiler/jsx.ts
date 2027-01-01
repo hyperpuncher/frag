@@ -38,6 +38,11 @@ import {
 export const FACTORY = "__frag_h";
 export const FRAGMENT = "__frag_f";
 
+// Characters that cannot appear at depth 0 before `.map(` in a standalone call receiver.
+const DISALLOWED_MAP_PREFIX_CHARS = new Set([
+	58, 44, 59, 61, 38, 124, 33, 43, 45, 42, 47, 37, 60, 62, 94, 126,
+]);
+
 function matchFactoryCall(expr: string): string[] | null {
 	const trimmed = expr.trim();
 	if (!trimmed.startsWith(FACTORY + "(")) {
@@ -344,7 +349,7 @@ function splitTopLevelTernary(
 	return null;
 }
 
-/** Compiles a single child branch directly into a JS string expression if it is static or a compiled JSX element. */
+/** Compiles a single child branch directly into a JS string expression if it is static, a compiled JSX element, a compiled .map(), or a nested inline ternary. */
 function compileInlineChildToString(
 	expr: string,
 	used: UsedHelpers,
@@ -373,6 +378,19 @@ function compileInlineChildToString(
 		}
 		if (typeof lit.value === "number") {
 			return JSON.stringify(String(lit.value));
+		}
+	}
+	const mapped = compileMapChild(unwrapped, used, serverScope);
+	if (mapped !== null) {
+		return mapped;
+	}
+	const ternary = splitTopLevelTernary(unwrapped);
+	if (ternary) {
+		const consStr = compileInlineChildToString(ternary.cons, used, serverScope);
+		const altStr = compileInlineChildToString(ternary.alt, used, serverScope);
+		if (consStr !== null && altStr !== null) {
+			const testCode = transformExpr(ternary.test, used, serverScope);
+			return `(${testCode} ? ${consStr} : ${altStr})`;
 		}
 	}
 	return null;
@@ -404,17 +422,25 @@ function compileMapChild(
 			depth++;
 		} else if (ch === 41 || ch === 93 || ch === 125) {
 			depth--;
-		} else if (
-			depth === 0 &&
-			ch === 46 &&
-			trimmed.startsWith(".map(", i) &&
-			(i === 0 || trimmed.charCodeAt(i - 1) !== 63)
-		) {
-			const parsed = parseCallArgs(trimmed, i + 4);
-			if (parsed && parsed.end === trimmed.length && parsed.args.length === 1) {
-				mapDotPos = i;
-				mapArg = parsed.args[0]!;
-				break;
+		} else if (depth === 0) {
+			// Reject expressions with a top-level operator before `.map(` (e.g. `cond ? a : arr.map(...)`, `cond && arr.map(...)`).
+			if (
+				(ch === 63 && trimmed.charCodeAt(i + 1) !== 46) ||
+				DISALLOWED_MAP_PREFIX_CHARS.has(ch)
+			) {
+				return null;
+			}
+			if (
+				ch === 46 &&
+				trimmed.startsWith(".map(", i) &&
+				(i === 0 || trimmed.charCodeAt(i - 1) !== 63)
+			) {
+				const parsed = parseCallArgs(trimmed, i + 4);
+				if (parsed && parsed.end === trimmed.length && parsed.args.length === 1) {
+					mapDotPos = i;
+					mapArg = parsed.args[0]!;
+					break;
+				}
 			}
 		}
 		i++;
@@ -522,25 +548,31 @@ function compileChildInto(
 		}
 	}
 
-	// Inline `cond && <jsx/>` when the right-hand side compiles to a string
+	// Inline `cond && <jsx/>` and `cond && arr.map(...)` when the right-hand side compiles to a string
 	const andIdx = findTopLevelOp(unwrapped, "&&", true);
 	if (andIdx !== -1) {
-		const rhs = unwrapped.slice(andIdx + 2).trim();
-		const rhsArgs = matchFactoryCall(stripOuterParens(rhs));
+		const rhs = stripOuterParens(unwrapped.slice(andIdx + 2).trim());
+		const rhsArgs = matchFactoryCall(rhs);
+		let rhsCode: string | null = null;
 		if (rhsArgs) {
 			const rhsParts: Part[] = [];
 			if (compileElementInto(rhsArgs, rhsParts, used, serverScope)) {
-				const lhsCode = transformExpr(
-					unwrapped.slice(0, andIdx).trim(),
-					used,
-					serverScope,
-				);
-				parts.push({
-					kind: "dynamic",
-					code: `(${lhsCode} ? ${emitParts(rhsParts)} : "")`,
-				});
-				return;
+				rhsCode = emitParts(rhsParts);
 			}
+		} else {
+			rhsCode = compileMapChild(rhs, used, serverScope);
+		}
+		if (rhsCode !== null) {
+			const lhsCode = transformExpr(
+				unwrapped.slice(0, andIdx).trim(),
+				used,
+				serverScope,
+			);
+			parts.push({
+				kind: "dynamic",
+				code: `(${lhsCode} ? ${rhsCode} : "")`,
+			});
+			return;
 		}
 	}
 
